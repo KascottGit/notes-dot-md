@@ -20,3 +20,6 @@ coverage
 .idea
 .DS_Store
 *.sw?
+
+# Screenshots from npm run shots
+harness/shots/
