@@ -5,33 +5,22 @@
   import type { StateCommand } from '@codemirror/state';
   import { auth } from '../auth/google';
   import { drive } from '../drive/appDrive';
-  import { sanitizeCategoryName } from '../drive/names';
   import {
-    createFolder,
     createNote,
     ensureFolders,
-    folderContents,
     getNote,
     listCategoriesAndNotes,
-    DEFAULT_FOLDER_NAME,
     moveNote,
-    attachmentsFolder,
     copyNoteImages,
-    noteImages,
     saveNote,
-    listTrashedNotes,
     readNote,
-    searchNoteText,
-    renameFolder,
     renameNote,
     setNoteProperties,
     propertyChanges,
     setTrashed,
-    type TrashedNote,
     setPinned,
     isBoardNote,
     isPinned,
-    trashFolder,
     trashNote,
     untrashNote,
     type Category,
@@ -47,17 +36,7 @@
   } from '../editor/board';
   import { countWords, driveImageIds } from '../editor/markdown';
   import type { TagSuggestion } from '../editor/tagComplete';
-  import {
-    checkTagName,
-    nextTagColor,
-    noteTagColors,
-    savedTags,
-    tagColorCss,
-    tagColorProperty,
-    TAG_PROPERTY,
-    type TagColor,
-    type TagColors,
-  } from '../store/tagColors';
+  import { savedTags, TAG_PROPERTY } from '../store/tagColors';
   import TagsDialog from './TagsDialog.svelte';
   import DeletedDialog from './DeletedDialog.svelte';
   import { aliasImage, driveImageLine, imageUrl, uploadImageFile } from './images';
@@ -81,13 +60,20 @@
   import type { Account } from '../drive/account';
   import Board from './Board.svelte';
   import ConflictDialog from './ConflictDialog.svelte';
-  import IconButton from './IconButton.svelte';
+  import ListBrand from './ListBrand.svelte';
   import NameDialog from './NameDialog.svelte';
   import NoteHeader from './NoteHeader.svelte';
   import NoteList from './NoteList.svelte';
+  import OpeningPlaceholder from './OpeningPlaceholder.svelte';
   import Toast from './Toast.svelte';
   import { downloadFile } from './download';
   import Toolbar from './Toolbar.svelte';
+  import { createCategoryActions } from './categoryActions';
+  import { errorText, type ToastMessage } from './messages';
+  import { createNoteImages } from './noteImages';
+  import { createNoteSearch } from './noteSearch.svelte';
+  import { createRecentlyDeleted } from './recentlyDeleted.svelte';
+  import { createSavedTags } from './savedTags.svelte';
 
   interface Props {
     account: Account | null;
@@ -105,19 +91,11 @@
   /** Category filter; null = All notes. */
   let selectedCategory = $state<string | null>(null);
   let sort = $state<SortOrder>(loadSort());
-  let query = $state('');
-  /** Notes whose text matches the query, from Drive's full-text search. */
-  let textMatches = $state<string[]>([]);
-  let searching = $state(false);
-  let searchFailed = $state(false);
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchSeq = 0;
-  const SEARCH_DELAY_MS = 300;
   let lastListLoad = 0;
   /** The new-category dialog is open. */
   let creatingCategory = $state(false);
   let header = $state<NoteHeader>();
-  let toast = $state<{ message: string; action?: { label: string; run: () => void } } | null>(null);
+  let toast = $state<ToastMessage | null>(null);
   let listError = $state<string | null>(null);
   let openError = $state<string | null>(null);
 
@@ -284,7 +262,7 @@
     window.removeEventListener('beforeunload', onBeforeUnload);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     stopStashOnRedirect?.();
-    clearTimeout(searchTimer);
+    noteSearch.dispose();
     clearTimeout(wordsTimer);
     session?.dispose();
     editor?.destroy();
@@ -302,8 +280,8 @@
         await refreshList();
       }
     } catch (err) {
-      if (background) toast = { message: `Couldn't refresh your notes: ${message(err)}` };
-      else listError = `Couldn't load your notes: ${message(err)}`;
+      if (background) toast = { message: `Couldn't refresh your notes: ${errorText(err)}` };
+      else listError = `Couldn't load your notes: ${errorText(err)}`;
     } finally {
       loading = false;
     }
@@ -337,17 +315,6 @@
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const createdHere = new Set<string>();
 
-  /** `Notes/.attachments/`, found or created the first time a card image is added. */
-  let imagesFolderId: Promise<string> | null = null;
-  function imagesFolder(): Promise<string> {
-    if (!folders) return Promise.reject(new Error('The notes folder is not loaded yet.'));
-    if (!imagesFolderId) {
-      imagesFolderId = attachmentsFolder(drive, folders.rootId);
-      imagesFolderId.catch(() => (imagesFolderId = null));
-    }
-    return imagesFolderId;
-  }
-
   /** The image button's file picker (notes). */
   let notePicker = $state<HTMLInputElement>();
 
@@ -365,7 +332,7 @@
     // The stored (proxied) object, to close only this message later.
     const adding = toast;
     try {
-      const folder = await imagesFolder();
+      const folder = await images.folder();
       // A new note's file has to exist first: its images are marked as its own.
       if (creatingTask) await creatingTask;
       const owner = session?.state.note.id;
@@ -380,96 +347,80 @@
         toast = null;
       }
     } catch (err) {
-      toast = { message: `Couldn't add the image: ${message(err)}` };
+      toast = { message: `Couldn't add the image: ${errorText(err)}` };
     } finally {
       ed.dropSpot(spot);
     }
   }
 
-  // ---------------------------------------------------------- Recently deleted
+  const images = createNoteImages(() => folders?.rootId ?? null);
 
-  let deletedOpen = $state(false);
-  let deletedLoading = $state(false);
-  let deletedError = $state<string | null>(null);
-  let deleted = $state<TrashedNote[]>([]);
-  /** Feedback inside the dialog (a toast outside it can't be tapped while it's open). */
-  let deletedToast = $state<string | null>(null);
-
-  async function openDeleted() {
-    deletedOpen = true;
-    deletedToast = null;
-    deletedError = null;
-    deletedLoading = true;
-    try {
-      deleted = await listTrashedNotes(
-        drive,
-        categories.map((c) => c.id),
-      );
-    } catch (err) {
-      deletedError = `Couldn't load the trash: ${message(err)}`;
-    } finally {
-      deletedLoading = false;
-    }
-  }
-
-  /** Take a note back out of the Drive trash, into its category. */
-  async function restoreDeleted(id: string) {
-    const item = deleted.find((d) => d.note.id === id);
-    if (!item) return;
-    deleted = deleted.filter((d) => d.note.id !== id);
-    try {
-      await setTrashed(drive, id, false);
-      void untrashImages(item.note);
-      notes = [...notes.filter((n) => n.id !== id), item.note];
-      deletedToast = `"${item.note.title}" is back`;
-    } catch (err) {
-      deleted = [item, ...deleted];
-      deletedToast = `Couldn't restore "${item.note.title}": ${message(err)}`;
-    }
-  }
-
-  const deletedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-  const deletedTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-  function deletedWhen(iso: string): string {
-    if (!iso) return '';
-    const date = new Date(iso);
-    return new Date().toDateString() === date.toDateString()
-      ? `today ${deletedTime.format(date)}`
-      : deletedDate.format(date);
-  }
-
-  /** The open note's or board's saved tags and their colors (on its file). */
-  const tagColors = $derived<TagColors>(
-    headerState ? noteTagColors(headerState.note.appProperties) : {},
-  );
-  let tagsOpen = $state(false);
-
-  /** One style sheet gives the open document's saved tags their colors, wherever they show. */
-  $effect(() => {
-    const css = tagColorCss(tagColors);
-    let sheet = document.getElementById('mdnotes-tag-colors');
-    if (!sheet) {
-      sheet = document.createElement('style');
-      sheet.id = 'mdnotes-tag-colors';
-      document.head.append(sheet);
-    }
-    sheet.textContent = css;
+  const tags = createSavedTags({
+    shownProperties: () => headerState?.note.appProperties,
+    editableNote: () => (session?.state.readOnly ? undefined : session?.state.note),
+    latestNote,
+    replaceNote,
+    toast: (t) => (toast = t),
   });
 
-  let addingTag = $state(false);
-  /** The tag whose color swatches show in the Tags list. */
-  let expandedTag = $state<string | null>(null);
+  const deleted = createRecentlyDeleted({
+    categoryIds: () => categories.map((c) => c.id),
+    restored: (note) => (notes = [...notes.filter((n) => n.id !== note.id), note]),
+    untrashImages: images.untrash,
+  });
+
+  const categoryActions = createCategoryActions({
+    get folders() {
+      return folders;
+    },
+    get categories() {
+      return categories;
+    },
+    set categories(value) {
+      categories = value;
+    },
+    get selected() {
+      return selectedCategory;
+    },
+    set selected(value) {
+      selectedCategory = value;
+    },
+    replaceNote,
+    refreshList,
+    toast: (t) => (toast = t),
+    setError: (error) => (openError = error),
+  });
+
+  const noteSearch = createNoteSearch({
+    categoryIds: () => categories.map((c) => c.id),
+    matchInMemory(q) {
+      const found = [...recent.values()]
+        .filter((r) => matchesText(r.text, q))
+        .map((r) => r.note.id);
+      const open = sessionState?.note.id;
+      if (open && editor && matchesText(editor.getText(), q)) found.push(open);
+      return found;
+    },
+  });
+
+  /** The newest metadata of a note: the open one's session, else the list. */
+  function latestNote(id: string): Note | undefined {
+    const open = session?.state.note;
+    return open?.id === id ? open : notes.find((n) => n.id === id);
+  }
 
   /**
    * Tags to suggest while typing: the saved tags, then the other tags in the
    * open note or board (for a card, the whole board).
    */
   function tagSuggestions(): TagSuggestion[] {
-    const saved = savedTags(tagColors);
+    const saved = savedTags(tags.colors);
     const local = editor && sessionState ? documentTags(editor.getText()) : [];
     return [
       ...saved.map((tag) => ({ tag, saved: true })),
-      ...local.filter((t) => !(t.toLowerCase() in tagColors)).map((tag) => ({ tag, saved: false })),
+      ...local
+        .filter((t) => !(t.toLowerCase() in tags.colors))
+        .map((tag) => ({ tag, saved: false })),
     ];
   }
   // Board cards have their own small editors; they get the tags from here.
@@ -508,107 +459,6 @@
     event.preventDefault();
     if (key === 'y' || event.shiftKey) boardHistory.redo();
     else boardHistory.undo();
-  }
-
-  /** Save a new tag with the next free color, and show its swatches. */
-  async function addTag(raw: string): Promise<string | null> {
-    const checked = checkTagName(raw, tagColors);
-    if ('error' in checked) return checked.error;
-    expandedTag = checked.tag;
-    // Shows at once; saved to Drive in the background, so the dialog closes right away.
-    void pickTagColor(checked.tag, nextTagColor(tagColors));
-    return null;
-  }
-
-  /** Remove a saved tag (the text in notes stays), with Undo. */
-  function removeTag(tag: string) {
-    const color = tagColors[tag];
-    if (!color) return;
-    void pickTagColor(tag, null);
-    toast = {
-      message: `#${tag} removed from saved tags`,
-      action: { label: 'Undo', run: () => void pickTagColor(tag, color) },
-    };
-  }
-
-  /**
-   * Color changes shown already but not yet in Drive: note id → lower-case
-   * tag → color (null: removed).
-   */
-  // Not shown directly (the notes are), so plain Maps.
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const unsavedColors = new Map<string, Map<string, TagColor | null>>();
-  /** Saves run one after another, so a quick change isn't overtaken by an earlier one. */
-  let colorSaves: Promise<void> = Promise.resolve();
-
-  /** The note as saved, with its color changes still on their way on top. */
-  function withUnsaved(note: Note): Note {
-    const pending = unsavedColors.get(note.id);
-    if (!pending?.size) return note;
-    return { ...note, appProperties: withColor(note.appProperties, pending) };
-  }
-
-  function withColor(
-    appProperties: Record<string, string>,
-    colors: Map<string, TagColor | null>,
-  ): Record<string, string> {
-    const next = { ...appProperties };
-    for (const [tag, color] of colors) {
-      if (color) next[TAG_PROPERTY + tag] = color;
-      else delete next[TAG_PROPERTY + tag];
-    }
-    return next;
-  }
-
-  /** The newest metadata of a note: the open one's session, else the list. */
-  function latestNote(id: string): Note | undefined {
-    const open = session?.state.note;
-    return open?.id === id ? open : notes.find((n) => n.id === id);
-  }
-
-  /**
-   * Set a saved tag's color in the open note or board, or remove the tag
-   * (null). Shows at once; Drive is updated in the background.
-   */
-  function pickTagColor(tag: string, color: TagColor | null): Promise<void> {
-    const note = session?.state.note;
-    if (!note || session?.state.readOnly) return Promise.resolve();
-    const key = tag.toLowerCase();
-    const before = noteTagColors(note.appProperties)[key] ?? null;
-    let pending = unsavedColors.get(note.id);
-    if (!pending) {
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not shown directly, as above
-      pending = new Map();
-      unsavedColors.set(note.id, pending);
-    }
-    const queue = pending;
-    queue.set(key, color);
-    replaceNote(withUnsaved(note));
-    const settle = () => {
-      if (queue.get(key) === color) queue.delete(key);
-    };
-    colorSaves = colorSaves.then(async () => {
-      try {
-        const saved = await setNoteProperties(
-          drive,
-          latestNote(note.id) ?? note,
-          tagColorProperty(key, color),
-        );
-        settle();
-        replaceNote(withUnsaved(saved));
-      } catch (err) {
-        settle();
-        const latest = latestNote(note.id) ?? note;
-        replaceNote(
-          withUnsaved({
-            ...latest,
-            appProperties: withColor(latest.appProperties, new Map([[key, before]])),
-          }),
-        );
-        toast = { message: `Couldn't save the color for #${key}: ${message(err)}` };
-      }
-    });
-    return colorSaves;
   }
 
   /**
@@ -669,7 +519,7 @@
       restoreUnsaved(note, stash as Required<Stash>);
     } catch (err) {
       // Keep the stash so the text isn't lost; it is tried again on the next load.
-      openError = `Couldn't reopen your last note: ${message(err)}`;
+      openError = `Couldn't reopen your last note: ${errorText(err)}`;
     }
   }
 
@@ -705,44 +555,6 @@
     recent.delete(note.id);
     recent.set(note.id, { note, text });
     if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value!);
-  }
-
-  /**
-   * Titles filter as you type; the note text is searched on Drive once typing
-   * pauses. Notes kept in memory are matched here too, since Drive takes a
-   * moment to index new text.
-   */
-  function search(q: string) {
-    query = q;
-    clearTimeout(searchTimer);
-    const seq = ++searchSeq;
-    searchFailed = false;
-    if (!q.trim()) {
-      textMatches = [];
-      searching = false;
-      return;
-    }
-    searching = true;
-    searchTimer = setTimeout(async () => {
-      const local = [...recent.values()]
-        .filter((r) => matchesText(r.text, q))
-        .map((r) => r.note.id);
-      const open = sessionState?.note.id;
-      if (open && editor && matchesText(editor.getText(), q)) local.push(open);
-      let found: string[] = [];
-      try {
-        found = await searchNoteText(
-          drive,
-          categories.map((c) => c.id),
-          q,
-        );
-      } catch {
-        if (seq === searchSeq) searchFailed = true;
-      }
-      if (seq !== searchSeq) return;
-      textMatches = [...new Set([...found, ...local])];
-      searching = false;
-    }, SEARCH_DELAY_MS);
   }
 
   /** Stop showing a note that is still loading (its result is dropped). */
@@ -818,7 +630,7 @@
       if (hit) showSearchHit();
     } catch (err) {
       if (seq !== openSeq) return;
-      openError = `Couldn't open "${note.title}": ${message(err)}`;
+      openError = `Couldn't open "${note.title}": ${errorText(err)}`;
     }
   }
 
@@ -829,7 +641,7 @@
    * one that is there. Not on boards, and not when only the title matched.
    */
   function showSearchHit() {
-    const q = query.trim();
+    const q = noteSearch.query.trim();
     if (!q || !editor || boardMode) return;
     const text = editor.getText().toLowerCase();
     const found = [q, ...q.split(/\s+/)].find((part) => text.includes(part.toLowerCase()));
@@ -1010,7 +822,7 @@
       if (title !== 'Untitled') await renameOpenNote(title);
       return true;
     } catch (err) {
-      openError = `Couldn't create the note: ${message(err)} Your text is still here.`;
+      openError = `Couldn't create the note: ${errorText(err)} Your text is still here.`;
       return false;
     }
   }
@@ -1065,7 +877,7 @@
     try {
       replaceNote(await renameNote(drive, session.state.note, title));
     } catch (err) {
-      openError = `Couldn't rename the note: ${message(err)}`;
+      openError = `Couldn't rename the note: ${errorText(err)}`;
     }
   }
 
@@ -1075,7 +887,7 @@
     try {
       replaceNote(await moveNote(drive, session.state.note, folderId));
     } catch (err) {
-      openError = `Couldn't move the note: ${message(err)}`;
+      openError = `Couldn't move the note: ${errorText(err)}`;
     }
   }
 
@@ -1102,7 +914,7 @@
         : null;
     } catch (err) {
       replaceNote(current);
-      toast = { message: `Couldn't move "${current.title}": ${message(err)}` };
+      toast = { message: `Couldn't move "${current.title}": ${errorText(err)}` };
     }
   }
 
@@ -1130,9 +942,9 @@
         ...Object.fromEntries(tags),
         ...(isBoard(text) ? { type: 'board' } : {}),
       });
-      const images = await copyNoteImages(drive, folders.rootId, driveImageIds(text), copy.id);
-      if (images.size > 0) {
-        for (const [from, to] of images) {
+      const copies = await copyNoteImages(drive, folders.rootId, driveImageIds(text), copy.id);
+      if (copies.size > 0) {
+        for (const [from, to] of copies) {
           text = text.replaceAll(`/file/d/${from}/view`, `/file/d/${to}/view`);
           aliasImage(to, from);
         }
@@ -1144,7 +956,7 @@
       toast = { message: `Duplicated as "${copy.title}"` };
       await openNote(copy);
     } catch (err) {
-      toast = { message: `Couldn't duplicate "${note.title}": ${message(err)}` };
+      toast = { message: `Couldn't duplicate "${note.title}": ${errorText(err)}` };
     } finally {
       duplicating = false;
     }
@@ -1168,7 +980,7 @@
       replaceNote(await setPinned(drive, current, pin));
     } catch (err) {
       replaceNote(current);
-      toast = { message: `Couldn't ${pin ? 'pin' : 'unpin'} the note: ${message(err)}` };
+      toast = { message: `Couldn't ${pin ? 'pin' : 'unpin'} the note: ${errorText(err)}` };
     }
   }
 
@@ -1198,52 +1010,21 @@
     try {
       await trashNote(drive, note.id);
       // Its images follow in the background; Undo waits for them.
-      const images = trashImages(note, text);
+      const trashed = images.trash(note, text);
       toast = {
         message: `"${note.title}" moved to trash`,
-        action: { label: 'Undo', run: () => void restoreNote(note, images) },
+        action: { label: 'Undo', run: () => void restoreNote(note, trashed) },
       };
     } catch (err) {
       notes = [...notes, note];
-      toast = { message: `Couldn't delete "${note.title}": ${message(err)}` };
+      toast = { message: `Couldn't delete "${note.title}": ${errorText(err)}` };
     }
   }
 
-  /**
-   * A deleted note's or board's images go to the Drive trash with it (SPEC
-   * "Delete a note"), so they aren't left behind in `Notes/.attachments/`.
-   * Resolves to the ones moved; if this fails they just stay where they are.
-   */
-  async function trashImages(note: Note, text: string | null): Promise<string[]> {
-    if (!folders) return [];
-    try {
-      const linked = driveImageIds(text ?? (await readNote(drive, note.id)));
-      const ids = await noteImages(drive, folders.rootId, note.id, linked, false);
-      const moved = await Promise.allSettled(ids.map((id) => setTrashed(drive, id, true)));
-      return ids.filter((_, i) => moved[i]?.status === 'fulfilled');
-    } catch (err) {
-      console.warn("Couldn't move the note's images to the trash:", err);
-      return [];
-    }
-  }
-
-  /** A note restored from Recently deleted: its images (still linked in it) come back too. */
-  async function untrashImages(note: Note) {
-    if (!folders) return;
-    try {
-      const linked = driveImageIds(await readNote(drive, note.id));
-      if (linked.length === 0) return;
-      const ids = await noteImages(drive, folders.rootId, note.id, linked, true);
-      await Promise.allSettled(ids.map((id) => setTrashed(drive, id, false)));
-    } catch (err) {
-      console.warn("Couldn't restore the note's images:", err);
-    }
-  }
-
-  async function restoreNote(note: Note, images: Promise<string[]> = Promise.resolve([])) {
+  async function restoreNote(note: Note, trashed: Promise<string[]> = Promise.resolve([])) {
     try {
       const back = await untrashNote(drive, note);
-      await Promise.allSettled((await images).map((id) => setTrashed(drive, id, false)));
+      await Promise.allSettled((await trashed).map((id) => setTrashed(drive, id, false)));
       notes = [...notes.filter((n) => n.id !== back.id), back];
     } catch (err) {
       toast = { message: `Couldn't restore "${note.title}". It is in the Google Drive trash.` };
@@ -1254,88 +1035,6 @@
   function selectSort(order: SortOrder) {
     sort = order;
     saveSort(order);
-  }
-
-  /** Check a category name; returns an error message or the clean name. */
-  function checkCategoryName(raw: string, except?: string): { name: string } | { error: string } {
-    const name = sanitizeCategoryName(raw);
-    if (!name) return { error: 'Please enter a name.' };
-    const taken = categories.some(
-      (c) => c.id !== except && c.name.toLowerCase() === name.toLowerCase(),
-    );
-    return taken ? { error: `There is already a category called "${name}".` } : { name };
-  }
-
-  async function createCategory(raw: string): Promise<string | null> {
-    if (!folders) return null;
-    const checked = checkCategoryName(raw);
-    if ('error' in checked) return checked.error;
-    try {
-      const created = await createFolder(drive, folders.rootId, checked.name);
-      categories = sortCategories([...categories, created], folders.defaultId);
-      selectedCategory = created.id;
-      return null;
-    } catch (err) {
-      return `Couldn't create the category: ${message(err)}`;
-    }
-  }
-
-  /** Inline rename from the list. Problems show as a toast; the name stays as it was. */
-  async function renameCategory(category: Category, raw: string) {
-    if (!folders) return;
-    const checked = checkCategoryName(raw, category.id);
-    if ('error' in checked) {
-      toast = { message: checked.error };
-      return;
-    }
-    try {
-      const renamed = await renameFolder(drive, category.id, checked.name);
-      categories = sortCategories(
-        categories.map((c) => (c.id === renamed.id ? renamed : c)),
-        folders.defaultId,
-      );
-    } catch (err) {
-      toast = { message: `Couldn't rename the category: ${message(err)}` };
-    }
-  }
-
-  /**
-   * Delete a category: only when empty, else offer to move its notes to General
-   * first. The folder goes to the Drive trash.
-   */
-  async function deleteCategory(category: Category) {
-    if (!folders || category.id === folders.defaultId) return;
-    openError = null;
-    try {
-      const { notes: inside, otherFiles } = await folderContents(drive, category.id);
-      if (otherFiles > 0) {
-        alert(
-          `"${category.name}" also holds ${otherFiles} file(s) that aren't notes. ` +
-            'Move or delete those in Google Drive first.',
-        );
-        return;
-      }
-      if (inside.length > 0) {
-        const plural = inside.length === 1 ? 'note' : 'notes';
-        if (
-          !confirm(
-            `"${category.name}" has ${inside.length} ${plural}. Move them to ${DEFAULT_FOLDER_NAME} and delete the category?`,
-          )
-        ) {
-          return;
-        }
-        // One at a time, so name clashes in General get (2), (3)... correctly.
-        for (const note of inside) replaceNote(await moveNote(drive, note, folders.defaultId));
-      } else if (!confirm(`Delete the category "${category.name}"? It goes to the Drive trash.`)) {
-        return;
-      }
-      await trashFolder(drive, category.id);
-      categories = categories.filter((c) => c.id !== category.id);
-      if (selectedCategory === category.id) selectedCategory = null;
-    } catch (err) {
-      openError = `Couldn't delete the category: ${message(err)}`;
-      void refreshList().catch(() => {});
-    }
   }
 
   function onVisibilityChange() {
@@ -1353,10 +1052,6 @@
     } else if (creating) {
       event.preventDefault(); // A new note still being created in Drive.
     }
-  }
-
-  function message(err: unknown): string {
-    return err instanceof Error ? err.message : String(err);
   }
 </script>
 
@@ -1376,26 +1071,7 @@
 
 <div class="workspace" data-view={view} class:animate class:collapsed={sidebarCollapsed}>
   <aside>
-    <div class="brand">
-      <span class="app">notes.md</span>
-      {#if import.meta.env.DEV}<span class="dev">dev</span>{/if}
-      <span class="email" title={account?.emailAddress}>{account?.emailAddress ?? ''}</span>
-      {#if onExpireToken}
-        <IconButton icon="expire" label="Expire token (dev)" onclick={onExpireToken} />
-      {/if}
-      <IconButton
-        icon="deleted"
-        label="Recently deleted"
-        title="Recently deleted notes"
-        onclick={() => void openDeleted()}
-      />
-      <IconButton
-        icon="logout"
-        label="Sign out"
-        title={account ? `Sign out (${account.emailAddress})` : 'Sign out'}
-        onclick={onSignOut}
-      />
-    </div>
+    <ListBrand {account} {onExpireToken} onDeleted={() => void deleted.show()} {onSignOut} />
     <NoteList
       {notes}
       {categories}
@@ -1403,10 +1079,10 @@
       {selectedCategory}
       selectedNoteId={opening?.id ?? sessionState?.note.id ?? null}
       {sort}
-      {query}
-      {textMatches}
-      {searching}
-      {searchFailed}
+      query={noteSearch.query}
+      textMatches={noteSearch.textMatches}
+      searching={noteSearch.searching}
+      searchFailed={noteSearch.failed}
       {loading}
       error={listError}
       onOpen={(note) => openNote(note, false, true)}
@@ -1414,10 +1090,10 @@
       onNewBoard={() => newNote('board')}
       onSelectCategory={(id) => (selectedCategory = id)}
       onSort={selectSort}
-      onQuery={search}
+      onQuery={noteSearch.search}
       onNewCategory={() => (creatingCategory = true)}
-      onRenameCategory={renameCategory}
-      onDeleteCategory={deleteCategory}
+      onRenameCategory={categoryActions.rename}
+      onDeleteCategory={categoryActions.remove}
       onTogglePin={togglePin}
       onDeleteNote={deleteNote}
       onMoveNote={(note, folderId) => void moveToCategory(note, folderId)}
@@ -1452,8 +1128,8 @@
         onJump={(heading) =>
           boardMode ? board?.jumpTo(heading) : editor?.jumpTo(heading, finePointer.matches)}
         onTags={() => {
-          expandedTag = null;
-          tagsOpen = true;
+          tags.expanded = null;
+          tags.open = true;
         }}
         boardView={boardFile ? (boardMode ? 'board' : 'text') : null}
         onToggleBoard={opening ? undefined : toggleBoard}
@@ -1486,25 +1162,8 @@
         {#if creating}<button class="retry" onclick={retryCreate}>Retry</button>{/if}
       </p>
     {/if}
-    {#if opening && !openError && isBoardNote(opening)}
-      <!-- A board loading: placeholder columns and cards in the board's layout. -->
-      <div class="placeholder-board" aria-busy="true" aria-label="Loading board">
-        {#each [[70, 55, 80], [60, 75], [65]] as cards, i (i)}
-          <div class="ph-column">
-            <span class="line ph-title"></span>
-            {#each cards as width, j (j)}
-              <div class="ph-card"><span class="line" style:width={`${width}%`}></span></div>
-            {/each}
-          </div>
-        {/each}
-      </div>
-    {:else if opening && !openError}
-      <!-- Placeholder lines while the text loads; they show only if it takes a moment. -->
-      <div class="placeholder" aria-busy="true" aria-label="Loading note">
-        {#each [92, 78, 85, 40, 0, 88, 70] as width, i (i)}
-          <span class="line" style:width={`${width}%`}></span>
-        {/each}
-      </div>
+    {#if opening && !openError}
+      <OpeningPlaceholder board={isBoardNote(opening)} />
     {:else if !headerState}
       <p class="empty">Select a note, or create a new one.</p>
     {/if}
@@ -1519,7 +1178,7 @@
         onToast={(message, undo) => {
           toast = { message, ...(undo ? { action: { label: 'Undo', run: undo } } : {}) };
         }}
-        {imagesFolder}
+        imagesFolder={images.folder}
       />
     {/if}
     <div
@@ -1542,46 +1201,46 @@
   {/if}
 {/snippet}
 <!-- An open dialog makes the rest of the page untouchable, so the toast goes inside it. -->
-{#if !tagsOpen}{@render toastView()}{/if}
+{#if !tags.open}{@render toastView()}{/if}
 
 <TagsDialog
-  open={tagsOpen}
-  colors={tagColors}
+  open={tags.open}
+  colors={tags.colors}
   kind={boardFile ? 'board' : 'note'}
-  bind:expanded={expandedTag}
-  onPick={pickTagColor}
-  onAdd={() => (addingTag = true)}
-  onRemove={removeTag}
-  onClose={() => (tagsOpen = false)}
+  bind:expanded={tags.expanded}
+  onPick={tags.pick}
+  onAdd={() => (tags.adding = true)}
+  onRemove={tags.remove}
+  onClose={() => (tags.open = false)}
 >
-  {#if tagsOpen}{@render toastView()}{/if}
+  {#if tags.open}{@render toastView()}{/if}
 </TagsDialog>
 
 <NameDialog
-  open={addingTag}
+  open={tags.adding}
   title="New tag"
   label="Tag"
   confirmLabel="Add"
-  onSubmit={addTag}
-  onClose={() => (addingTag = false)}
+  onSubmit={tags.add}
+  onClose={() => (tags.adding = false)}
 />
 
 <DeletedDialog
-  open={deletedOpen}
-  loading={deletedLoading}
-  error={deletedError}
-  items={deleted.map((d) => ({
+  open={deleted.open}
+  loading={deleted.loading}
+  error={deleted.error}
+  items={deleted.notes.map((d) => ({
     id: d.note.id,
     title: d.note.title,
     category: categories.find((c) => c.id === d.note.folderId)?.name ?? '',
-    when: deletedWhen(d.trashedTime),
+    when: deleted.when(d.trashedTime),
     board: isBoardNote(d.note),
   }))}
-  onRestore={(id) => void restoreDeleted(id)}
-  onClose={() => (deletedOpen = false)}
+  onRestore={(id) => void deleted.restore(id)}
+  onClose={deleted.close}
 >
-  {#if deletedToast}
-    <Toast message={deletedToast} onClose={() => (deletedToast = null)} />
+  {#if deleted.toast}
+    <Toast message={deleted.toast} onClose={deleted.closeToast} />
   {/if}
 </DeletedDialog>
 
@@ -1590,7 +1249,7 @@
   title="New category"
   label="Name"
   confirmLabel="Create"
-  onSubmit={createCategory}
+  onSubmit={categoryActions.create}
   onClose={() => (creatingCategory = false)}
 />
 
@@ -1628,11 +1287,6 @@
       overflow: hidden;
     }
 
-    /* Keep the list's width while it slides, so nothing inside reflows. */
-    aside > * {
-      min-width: clamp(300px, 36vw, 520px);
-    }
-
     /* Hidden after the slide: not clickable and out of the Tab order. */
     .collapsed aside {
       border-right-color: transparent;
@@ -1643,43 +1297,6 @@
 
   aside > :global(.list) {
     flex: 1;
-  }
-
-  /* The app name and account, at the top of the note list. */
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 52px;
-    padding: 4px 4px 0 16px;
-  }
-
-  /* The name in the note text's serif, like the icon. */
-  .app {
-    font-family: var(--font-body);
-    font-size: 1.1875rem;
-    font-weight: 600;
-  }
-
-  .dev {
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--bg-muted);
-    color: var(--text-muted);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-  }
-
-  .email {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
-    text-align: right;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .main {
@@ -1706,74 +1323,6 @@
   @keyframes fade-in {
     from {
       opacity: 0;
-    }
-  }
-
-  /* Lined up with the note text column. */
-  .placeholder {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: 100%;
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 22px 22px;
-    /* Only after a moment, so quick loads don't flash. */
-    animation: fade-in 220ms ease-out 250ms backwards;
-  }
-
-  .placeholder .line,
-  .placeholder-board .line {
-    display: block;
-    height: 12px;
-    border-radius: 6px;
-    background: var(--bg-muted);
-  }
-
-  /* The board's own layout (Board.svelte): 288px columns side by side, stacked on phones. */
-  .placeholder-board {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 16px 16px;
-    overflow: hidden;
-    animation: fade-in 220ms ease-out 250ms backwards;
-  }
-
-  .ph-column {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 8px;
-    width: 288px;
-    padding: 0 8px 12px;
-    border-radius: 12px;
-    background: var(--bg-muted);
-  }
-
-  .placeholder-board .ph-title {
-    width: 35%;
-    margin: 16px 7px 8px;
-    background: var(--border);
-  }
-
-  .ph-card {
-    height: 82px;
-    padding: 16px 13px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--bg);
-  }
-
-  @media (max-width: 899px) {
-    .placeholder-board {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 16px;
-    }
-
-    .ph-column {
-      width: auto;
     }
   }
 
