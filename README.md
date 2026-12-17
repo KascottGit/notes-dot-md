@@ -9,7 +9,8 @@ Live app: https://kascottgit.github.io/notes-dot-md/
 Each topic lives in one place:
 
 - **This README:** setting up, developing and deploying.
-- [`SPEC.md`](SPEC.md): what the app does and how it is built (features, storage, stack, milestones, to do).
+- [`SPEC.md`](SPEC.md): what the app does and how it is built: overview, stack, milestones, to do, and an index to the details per topic in `docs/spec/`.
+- [`docs/tasks/TEMPLATE.md`](docs/tasks/TEMPLATE.md): the one-page plan for a larger feature.
 - [`CLAUDE.md`](CLAUDE.md): how to work in this repo (rules, code layout, conventions, UI rules, testing). Used by Claude Code.
 
 ## Development
@@ -43,13 +44,15 @@ npm run preview   # serve the production build
 npm run check     # svelte-check + tsc
 npm run lint      # eslint + prettier --check
 npm test          # vitest
+npm run harness   # the app on a fake Drive with sample notes, no Google needed
+npm run shots     # screenshots of it in harness/shots/ (needs Chromium or Chrome)
 ```
 
 The app icons are drawn by `scripts/make-icons.py`; how to run it is at the top of that file.
 
 ### Deployment
 
-Every push to `main` runs `.github/workflows/deploy.yml`: check, lint, test, build, then deploy to GitHub Pages. One-time setup: in **Settings → Pages**, set **Source** to **GitHub Actions**.
+Every push to `main` runs `.github/workflows/deploy.yml`: check, lint, test, build, then deploy to GitHub Pages. Pull requests run the same checks (`ci.yml`) without deploying. One-time setup: in **Settings → Pages**, set **Source** to **GitHub Actions**.
 
 ## License
 
