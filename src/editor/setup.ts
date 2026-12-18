@@ -39,7 +39,15 @@ import {
   toggleStrikethrough,
 } from './commands';
 import { findInNote, openFind } from './find';
-import { headingJumps, jumpToHeading, readOutline, type Heading, type Outline } from './outline';
+import {
+  headingJumps,
+  jumpToHeading,
+  readOutline,
+  readOverview,
+  type Heading,
+  type Outline,
+  type Overview,
+} from './outline';
 import { codeHighlight } from './highlight';
 import { markdownSupport } from './language';
 import {
@@ -114,6 +122,10 @@ export interface Editor {
   outline(): Outline;
   /** Scroll a heading to the top; with `focus`, the cursor goes to its end (see outline.ts). */
   jumpTo(heading: Heading, focus: boolean): void;
+  /** The headings placed by height, and what shows, for the overview strip. */
+  overview(): Overview;
+  /** The element that scrolls the note. */
+  scroller(): HTMLElement;
   /** Undo or redo the last edit, without taking focus. */
   undo(): void;
   redo(): void;
@@ -398,6 +410,8 @@ export function createEditor(options: EditorOptions): Editor {
     },
     outline: () => readOutline(view),
     jumpTo: (heading, focus) => jumpToHeading(view, heading, focus),
+    overview: () => readOverview(view),
+    scroller: () => view.scrollDOM,
     undo: () => void undo(view),
     redo: () => void redo(view),
     firstLine: () => view.state.doc.line(1).text,

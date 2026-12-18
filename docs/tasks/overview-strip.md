@@ -19,7 +19,7 @@
 7. **Text view only decorates:** the strip reads the document and never changes it. Hidden under `prefers-reduced-motion` fades: it simply shows and hides.
 8. **One component for notes and stories.** It takes a list of `{ top, level, label, color }` marks and the visible band; notes build that from headings, stories from chapters (as headings) and tiles (as tag-coloured marks).
 
-**Steps:** one commit: positions and tags in `outline.ts` with unit tests, the component, wiring into notes, harness scene, spec.
+**Steps:** *(Done.)* one commit: positions and tags in `outline.ts` with unit tests, the component, wiring into notes, harness scene, spec.
 
 **Acceptance:**
 

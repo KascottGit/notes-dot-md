@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { markdownSupport } from './language';
-import { findHeading, headingAt, outline } from './outline';
+import { findHeading, headingAt, headingTag, outline } from './outline';
 
 const state = (doc: string) => EditorState.create({ doc, extensions: [markdownSupport()] });
 const texts = (doc: string) => outline(state(doc)).map((h) => `${h.level} ${h.text}`);
@@ -15,6 +15,18 @@ describe('outline', () => {
       { level: 3, text: 'Monday', from: 25 },
       { level: 2, text: 'Week 2', from: 37 },
     ]);
+  });
+
+  it("gives a heading its first tag, for the overview strip's color", () => {
+    const doc = '# Act one #setup #town\n\n## Plain\n\n### `#code` #late\n';
+    expect(outline(state(doc)).map((h) => [h.level, h.tag])).toEqual([
+      [1, 'setup'],
+      [2, undefined],
+      [3, 'late'],
+    ]);
+    expect(headingTag('## C# and #tag')).toBe('tag');
+    expect(headingTag('# #first')).toBe('first');
+    expect(headingTag('# none')).toBeUndefined();
   });
 
   it('takes setext headings too', () => {

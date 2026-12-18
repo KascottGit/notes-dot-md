@@ -65,6 +65,8 @@
   import type { Account } from '../drive/account';
   import Board from './Board.svelte';
   import Story from './Story.svelte';
+  import OverviewStrip from './OverviewStrip.svelte';
+  import type { Overview, OverviewMark } from '../editor/outline';
   import ConflictDialog from './ConflictDialog.svelte';
   import ListBrand from './ListBrand.svelte';
   import NameDialog from './NameDialog.svelte';
@@ -107,6 +109,8 @@
 
   let editorEl = $state<HTMLDivElement>();
   let editor: Editor | null = null;
+  /** The editor exists (it is made once, on the first note opened). */
+  let editorReady = $state(false);
   let session: NoteSession | null = null;
   let sessionState = $state<SessionState | null>(null);
   /** A note that was tapped and is still loading: its screen shows right away. */
@@ -708,6 +712,8 @@
     clearTimeout(wordsTimer);
     words = countWords(text);
     headingCount = editor?.outline().headings.length ?? 0;
+    editorReady = editor !== null;
+    textVersion++;
   }
 
   /** Save the editor's text to this note from now on. `text` is what Drive has. */
@@ -730,8 +736,19 @@
     wordsTimer = setTimeout(() => {
       words = editor ? countWords(editor.getText()) : 0;
       headingCount = editor?.outline().headings.length ?? 0;
+      textVersion++;
     }, WORDS_DELAY_MS);
   }
+  /** Goes up when the text may have changed (the overview strip reads it again). */
+  let textVersion = $state(0);
+
+  /** The overview strip's view of the editor (only shown once `editorReady`). */
+  const overview = {
+    read: (): Overview =>
+      editor?.overview() ?? { marks: [], band: { top: 0, height: 1 }, current: -1 },
+    scroller: () => editor!.scroller(),
+    jump: (mark: OverviewMark) => editor?.jumpTo(mark.heading, finePointer.matches),
+  };
 
   /** After any change to the text: is it (still) a board, and what does the board show. */
   function syncBoard() {
@@ -1207,12 +1224,18 @@
         imagesFolder={images.folder}
       />
     {/if}
-    <div
-      class="editor"
-      class:hidden={!headerState || opening || layoutMode}
-      class:fade={fadeIn}
-      bind:this={editorEl}
-    ></div>
+    <div class="editor-box" class:hidden={!headerState || opening || layoutMode}>
+      <div class="editor" class:fade={fadeIn} bind:this={editorEl}></div>
+      {#if editorReady && headerState && !opening && !layoutMode}
+        <!-- The note's shape beside the scroll bar (SPEC "Overview strip"); it only reads. -->
+        <OverviewStrip
+          read={overview.read}
+          scroller={overview.scroller()}
+          version={textVersion}
+          onJump={overview.jump}
+        />
+      {/if}
+    </div>
   </section>
 </div>
 
@@ -1329,6 +1352,14 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+  }
+
+  .editor-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     min-height: 0;
   }
 

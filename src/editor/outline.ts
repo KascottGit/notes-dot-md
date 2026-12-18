@@ -13,6 +13,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { headingText } from './markdown';
+import { findTags } from './tags';
 
 export interface Heading {
   /** 1–6. */
@@ -23,6 +24,8 @@ export interface Heading {
   from: number;
   /** Board columns: the number of cards shown. */
   cards?: number;
+  /** The first `#tag` in the heading, without `#`: its color marks the heading in the overview strip. */
+  tag?: string;
 }
 
 /** The headings, and the one whose section is at the top of the screen (-1: above the first). */
@@ -48,14 +51,71 @@ export function outline(state: EditorState): Heading[] {
       if (!match) return CONTAINERS.has(node.name);
       const line = state.doc.lineAt(node.from);
       // From the heading's own start, so a quote or list marker before it is left out.
-      const text = headingText(state.doc.sliceString(node.from, line.to));
+      const raw = state.doc.sliceString(node.from, line.to);
+      const text = headingText(raw);
       if (text) {
-        headings.push({ level: Number(match[1] ?? match[2]), text, from: line.from });
+        const heading: Heading = { level: Number(match[1] ?? match[2]), text, from: line.from };
+        const tag = headingTag(raw);
+        if (tag) heading.tag = tag;
+        headings.push(heading);
       }
       return false;
     },
   });
   return headings;
+}
+
+/** The first `#tag` in a heading line (after its `#` markers), without `#`. Not in inline code. */
+export function headingTag(line: string): string | undefined {
+  const plain = line
+    .replace(/^\s*#{1,6}(?=\s|$)/, (m) => ' '.repeat(m.length))
+    .replace(/`[^`]*`/g, (code) => ' '.repeat(code.length));
+  const found = findTags(plain)[0];
+  return found ? plain.slice(found.from + 1, found.to) : undefined;
+}
+
+/** A heading's mark in the overview strip (SPEC "Overview strip"). */
+export interface OverviewMark {
+  /** Where it is, from 0 (the top of the note) to 1 (the bottom), by height on screen. */
+  top: number;
+  level: number;
+  label: string;
+  tag?: string;
+  heading: Heading;
+}
+
+/** The strip's marks, the part of the note on screen (0–1), and the current mark (-1: none). */
+export interface Overview {
+  marks: OverviewMark[];
+  band: { top: number; height: number };
+  current: number;
+}
+
+/**
+ * The note's headings placed by their height on screen, so tables and images
+ * take their real room. Lines not drawn yet use CodeMirror's estimates.
+ */
+export function readOverview(view: EditorView): Overview {
+  const { headings, current } = readOutline(view);
+  const scroller = view.scrollDOM;
+  const total = Math.max(scroller.scrollHeight, 1);
+  // From the document's top to the scroller's content top (padding above the text).
+  const offset = view.documentTop - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const marks = headings.map((heading) => {
+    const mark: OverviewMark = {
+      top: Math.min(1, Math.max(0, (view.lineBlockAt(heading.from).top + offset) / total)),
+      level: heading.level,
+      label: heading.text,
+      heading,
+    };
+    if (heading.tag) mark.tag = heading.tag;
+    return mark;
+  });
+  return {
+    marks,
+    band: { top: scroller.scrollTop / total, height: Math.min(1, scroller.clientHeight / total) },
+    current,
+  };
 }
 
 /** The last heading at or before `pos`; -1 when `pos` is above the first one. */

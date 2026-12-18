@@ -47,6 +47,28 @@ const total = 120 + 45;
 ${'A longer paragraph that wraps over several lines in the note column. '.repeat(6)}
 `;
 
+/** A long note with many headings, a table and code, for the overview strip. */
+const LONG = [
+  '# Field guide to the valley',
+  'Notes from three summers of walking the valley, kept in one place.',
+  ...['Spring', 'Summer', 'Autumn'].flatMap((season, s) => [
+    `## ${season}${s === 1 ? ' #trip' : ''}`,
+    'The paths change with the weather. '.repeat(12),
+    ...[1, 2, 3].flatMap((n) => [
+      `### Walk ${n}${n === 2 ? ' #birds' : ''}`,
+      'Start at the old bridge and follow the stream up to the ridge. '.repeat(6),
+      n === 2 ? '| Bird | Seen |\n| --- | --- |\n| Heron | 3 |\n| Kite | 1 |\n| Wren | 7 |' : '',
+      n === 3 ? '```\nroute: bridge -> ridge -> lake\n```' : '',
+    ]),
+  ]),
+  '# Gear',
+  '- [ ] Boots\n- [ ] Map\n- [x] Water',
+  '## Repairs',
+  'Patch kit, spare laces. '.repeat(10),
+]
+  .filter(Boolean)
+  .join('\n\n');
+
 const STORY = `<!-- notes.md:story -->
 A town slides an inch downhill every night, and only the baker notices.
 
@@ -108,6 +130,11 @@ export const sampleFiles: Partial<FakeFile>[] = [
   note('note', 'Weekend plan', 'general', KITCHEN_SINK, { 'tag.home': 'green' }),
   note('board', 'Project board', 'school', BOARD, { type: 'board' }),
   note('story', 'The sliding town', 'ideas', STORY, { type: 'story' }),
+  note('long', 'Field guide', 'travel', LONG, {
+    preview: 'Notes from three summers of walking the valley.',
+    'tag.trip': 'green',
+    'tag.birds': 'orange',
+  }),
   note(
     'long-title',
     'A note with a title that is much longer than the forty characters a card has room for',

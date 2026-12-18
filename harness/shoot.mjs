@@ -4,10 +4,11 @@
  *   npm run shots -- --scene note,board --view phone --theme dark
  *   npm run shots -- --scene note --click "More" --click "Tags"
  *
- * --scene  list, note, board, story, loading, loading-board, empty (default: all)
+ * --scene  list, note, board, story, long, loading, loading-board, empty (default: all)
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
  * --click  a button's name, pressed before the screenshot; repeat for more
+ * --scroll scroll the open note down this many pixels first (e.g. the long scene on phones)
  *
  * Writes harness/shots/<scene>-<view>-<theme>.png and sheet.png (all of them,
  * smaller). Exits with an error if the page logged one. Uses the installed
@@ -25,6 +26,7 @@ const SCENES = {
   note: '#/n/note',
   board: '#/n/board',
   story: '#/n/story',
+  long: '#/n/long',
   loading: '?loading#/n/note',
   'loading-board': '?loading#/n/board',
   empty: '?empty',
@@ -42,6 +44,7 @@ const { values } = parseArgs({
     view: { type: 'string' },
     theme: { type: 'string' },
     click: { type: 'string', multiple: true, default: [] },
+    scroll: { type: 'string' },
   },
 });
 
@@ -100,6 +103,14 @@ try {
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
         for (const label of values.click) {
           await page.getByRole('button', { name: label }).first().click({ timeout: 5000 });
+        }
+        if (values.scroll) {
+          await page
+            .locator('.cm-scroller')
+            .first()
+            .evaluate((el, px) => {
+              el.scrollTop += px;
+            }, Number(values.scroll));
         }
         await page.evaluate(() => document.fonts.ready);
         await page.waitForTimeout(400);
