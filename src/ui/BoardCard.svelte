@@ -79,6 +79,15 @@
   let editing = $state(false);
   let moreSpot = $state<HTMLElement>();
   const Noun = $derived(noun[0]!.toUpperCase() + noun.slice(1));
+  /**
+   * How much wider the buttons after the title get on hover with a mouse: each
+   * hover button opens 44px, and the task count gives back 10px of its padding.
+   */
+  const hoverGrowth = $derived(
+    (!readOnly ? 44 : 0) +
+      (onAttach && !readOnly && card.attachments.length === 0 ? 44 : 0) -
+      (card.tasks.total > 0 ? 10 : 0),
+  );
 
   /** Focus right away, inside the tap, so phones open the keyboard. */
   function editTitle() {
@@ -142,47 +151,49 @@
           onCommit={onRename}
         />
       </div>
-      {#if card.tasks.total > 0}
-        <span
-          class="progress"
-          class:complete={card.tasks.done === card.tasks.total}
-          title={`${card.tasks.done} of ${card.tasks.total} tasks done`}
-        >
-          <Icon name="task" size={16} />
-          {card.tasks.done}/{card.tasks.total}
-        </span>
-      {/if}
-      {#if onAttach && (!readOnly || card.attachments.length > 0)}
-        <!-- Always shown once the card has images (with their count), else on hover like delete. -->
-        <span class="attach" class:reveal={card.attachments.length === 0}>
-          <IconButton
-            icon="attach"
-            label={`Images on ${card.title}`}
-            title={card.attachments.length > 0 ? 'Images' : 'Add images'}
-            count={card.attachments.length}
-            onclick={onAttach}
-          />
-        </span>
-      {/if}
-      {#if !readOnly && onMore}
-        <span class="more reveal" bind:this={moreSpot}>
-          <IconButton
-            icon="more"
-            label={`More for ${noun} ${card.title}`.trim()}
-            title="More"
-            onclick={() => moreSpot && onMore(moreSpot)}
-          />
-        </span>
-      {:else if !readOnly}
-        <span class="delete reveal mouse-only">
-          <IconButton
-            icon="trash"
-            label={`Delete ${noun} ${card.title}`}
-            title={`Delete ${noun}`}
-            onclick={onDelete}
-          />
-        </span>
-      {/if}
+      <span class="side" style:--hover-growth={`${hoverGrowth}px`}>
+        {#if card.tasks.total > 0}
+          <span
+            class="progress"
+            class:complete={card.tasks.done === card.tasks.total}
+            title={`${card.tasks.done} of ${card.tasks.total} tasks done`}
+          >
+            <Icon name="task" size={16} />
+            {card.tasks.done}/{card.tasks.total}
+          </span>
+        {/if}
+        {#if onAttach && (!readOnly || card.attachments.length > 0)}
+          <!-- Always shown once the card has images (with their count), else on hover like delete. -->
+          <span class="attach" class:reveal={card.attachments.length === 0}>
+            <IconButton
+              icon="attach"
+              label={`Images on ${card.title}`}
+              title={card.attachments.length > 0 ? 'Images' : 'Add images'}
+              count={card.attachments.length}
+              onclick={onAttach}
+            />
+          </span>
+        {/if}
+        {#if !readOnly && onMore}
+          <span class="more reveal" bind:this={moreSpot}>
+            <IconButton
+              icon="more"
+              label={`More for ${noun} ${card.title}`.trim()}
+              title="More"
+              onclick={() => moreSpot && onMore(moreSpot)}
+            />
+          </span>
+        {:else if !readOnly}
+          <span class="delete reveal mouse-only">
+            <IconButton
+              icon="trash"
+              label={`Delete ${noun} ${card.title}`}
+              title={`Delete ${noun}`}
+              onclick={onDelete}
+            />
+          </span>
+        {/if}
+      </span>
     </div>
     {#if !collapsed}
       <CardBody
@@ -261,6 +272,13 @@
     pointer-events: none;
   }
 
+  /* The task count and the buttons, level with the title's first line. */
+  .side {
+    display: inline-flex;
+    flex: none;
+    align-items: flex-start;
+  }
+
   .progress {
     display: inline-flex;
     flex: none;
@@ -303,8 +321,10 @@
 
   /*
    * With a mouse, delete shows on hover: it opens up at the end of the row, so
-   * the task count moves aside instead of being covered. Touch screens always
-   * show it.
+   * the task count moves aside instead of being covered, and the title keeps its
+   * width (the buttons cover the end of its first line instead of rewrapping
+   * it): the negative margin takes back what the buttons add. Touch screens
+   * always show it.
    */
   @media (hover: hover) and (pointer: fine) {
     .card:hover :global(.cm-placeholder) {
@@ -318,6 +338,18 @@
 
     .card:hover .progress {
       padding-right: 2px;
+    }
+
+    .side {
+      position: relative;
+      /* Covers the title's first line only (its padding, 7px + 2px, and one line), not the next. */
+      background: linear-gradient(var(--bg), var(--bg)) top / 100% calc(9px + 1.0625rem * 1.3)
+        no-repeat;
+      transition: margin-left 120ms ease;
+    }
+
+    .card:hover .side {
+      margin-left: calc(-1 * var(--hover-growth));
     }
   }
 </style>
