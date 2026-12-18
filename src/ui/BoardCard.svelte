@@ -77,6 +77,8 @@
   let el = $state<HTMLElement>();
   let name = $state<InlineName>();
   let editing = $state(false);
+  /** Text in the card has focus (its title or body): the hover buttons stay away. */
+  let typing = $state(false);
   let moreSpot = $state<HTMLElement>();
   const Noun = $derived(noun[0]!.toUpperCase() + noun.slice(1));
   /**
@@ -115,9 +117,13 @@
     class:done
     class:collapsed
     class:colored={colorTag !== undefined}
+    class:typing
     data-tag={colorTag?.toLowerCase()}
     bind:this={el}
     data-card={index}
+    onfocusin={(e) =>
+      (typing = (e.target as Element).matches('textarea, [contenteditable="true"]'))}
+    onfocusout={() => (typing = false)}
   >
     <div
       class="title-row"
@@ -326,7 +332,7 @@
    * row, the task count moves aside, and the title keeps its width and line
    * breaks: the negative margin takes back what the buttons add, and the title
    * lines beside them end early with an ellipsis (InlineName lineClip). While
-   * the title is being typed, they go away so it shows whole. Touch screens
+   * the card's text (title or body) has focus, they go away. Touch screens
    * always show them.
    */
   @media (hover: hover) and (pointer: fine) {
@@ -339,24 +345,27 @@
       transition: padding-right 120ms ease;
     }
 
+    /* Over the title box (positioned too) where they overlap, so they can be clicked. */
     .side {
+      position: relative;
+      z-index: 1;
       transition: margin-left 120ms ease;
     }
 
-    .card:hover .title-row:not(.editing) .progress {
+    .card:hover:not(.typing) .progress {
       padding-right: 2px;
     }
 
-    .card:hover .title-row:not(.editing) .side {
+    .card:hover:not(.typing) .side {
       margin-left: calc(-1 * var(--hover-growth));
     }
 
     /* From where the buttons start to past the title field's own padding, plus a small gap. */
-    .card:hover .title-row:not(.editing) {
+    .card:hover:not(.typing) .title-row {
       --line-clip: max(0px, calc(var(--hover-growth) - 13px));
     }
 
-    .title-row.editing .reveal {
+    .card.typing .reveal {
       width: 0;
       opacity: 0;
     }
