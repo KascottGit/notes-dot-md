@@ -211,8 +211,8 @@
     label: string;
     items: MenuItem[];
     anchor: HTMLElement;
-    /** Opens to the right of its button (the `+`), else lined up on its right edge (⋯). */
-    fromLeft: boolean;
+    /** Centered under its button (the `+`), else lined up on its right edge (⋯). */
+    centered: boolean;
     /** The item marked as the current choice (the tile's color). */
     current?: string | undefined;
   } | null>(null);
@@ -231,9 +231,17 @@
       room: s.width - 16 - left,
     };
   });
+  /** The menu's width: `Menu`'s min-width, which its short items don't stretch. */
+  const MENU_WIDTH = 200;
+  /** A centered menu's offset from its button, kept inside the column. */
+  const centeredLeft = $derived.by(() => {
+    if (!spot) return 0;
+    const centered = spot.width / 2 - MENU_WIDTH / 2;
+    return Math.max(16 - spot.left, Math.min(centered, spot.room - MENU_WIDTH));
+  });
 
-  function openMenu(label: string, anchor: HTMLElement, items: MenuItem[], fromLeft = false) {
-    menu = menu?.anchor === anchor ? null : { label, items, anchor, fromLeft };
+  function openMenu(label: string, anchor: HTMLElement, items: MenuItem[], centered = false) {
+    menu = menu?.anchor === anchor ? null : { label, items, anchor, centered };
   }
 
   /** The `+` after a tile (or in an empty chapter): a new tile or chapter right there. */
@@ -282,7 +290,7 @@
     menu = {
       label: 'Color',
       anchor,
-      fromLeft: false,
+      centered: false,
       current: currentTag(key),
       items: colorItems(
         tagColors,
@@ -819,7 +827,7 @@
             label={menu.label}
             anchor={menu.anchor}
             current={menu.current}
-            left={menu.fromLeft ? Math.min(0, spot.room - 216) : undefined}
+            left={menu.centered ? centeredLeft : undefined}
             onClose={() => (menu = null)}
           />
         </div>
