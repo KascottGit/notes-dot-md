@@ -90,6 +90,13 @@
   box-sizing: border-box;
 }
 
+/* A tag that isn't saved has no color of its own, and doesn't take one from an
+   element around it (a board card colored by its first tag). No specificity, so
+   the generated saved-tag rules (store/tagColors.ts) always win. */
+:where([data-tag]) {
+  --tag-color: initial;
+}
+
 /* Scrollbars follow the theme (no white bars in dark mode). */
 :root {
   scrollbar-color: var(--border) transparent;

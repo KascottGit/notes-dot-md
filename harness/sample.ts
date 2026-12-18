@@ -126,7 +126,7 @@ const BOARD = `<!-- notes.md:board -->
 - [ ] First draft
 
 ## Email supervisor
-#school
+#school #urgent
 
 # Ongoing
 
