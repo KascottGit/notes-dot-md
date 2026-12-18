@@ -445,13 +445,12 @@ describe('app properties on save', () => {
     expect(files.get(note.id)!.appProperties).not.toHaveProperty('tags');
   });
 
-  it('marks boards and gives them no preview', async () => {
+  it('marks boards and gives them their column counts as preview', async () => {
     const { session, edit, files, note } = await setup('');
     edit('Plain text');
     await session.save();
     edit('<!-- notes.md:board -->\n\n# Todo\n');
     await session.save();
-    expect(files.get(note.id)!.appProperties).toMatchObject({ type: 'board' });
-    expect(files.get(note.id)!.appProperties).not.toHaveProperty('preview');
+    expect(files.get(note.id)!.appProperties).toMatchObject({ type: 'board', preview: 'Todo 0' });
   });
 });
