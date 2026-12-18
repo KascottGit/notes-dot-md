@@ -1358,6 +1358,12 @@
   title="New tag"
   label="Tag"
   confirmLabel="Add"
+  suggestions={tags.adding
+    ? tagSuggestions()
+        .filter((t) => !t.saved)
+        .map((t) => t.tag)
+    : []}
+  suggestionPrefix="#"
   onSubmit={async (raw) => {
     const error = await tags.add(raw);
     // A card's or tile's "New tag…": it takes the tag once it is saved.

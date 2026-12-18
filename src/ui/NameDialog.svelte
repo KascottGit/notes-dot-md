@@ -1,7 +1,9 @@
 <!--
   A small dialog that asks for a name, e.g. for a new category. With
   `choices`, a row of chips under the name picks one of them (the first to
-  start with), e.g. what a Word file is imported as.
+  start with), e.g. what a Word file is imported as. With `suggestions`, a
+  row of chips under the name offers names that fit what is typed; a tap
+  takes one at once, e.g. the tags in a document that aren't saved yet.
 -->
 <script lang="ts">
   import Chip from './Chip.svelte';
@@ -14,6 +16,9 @@
     initial?: string;
     confirmLabel: string;
     choices?: { id: string; label: string }[];
+    /** Names to offer (shown with `suggestionPrefix`), filtered by what is typed. */
+    suggestions?: string[];
+    suggestionPrefix?: string;
     /** Resolves to an error message to show, or null when done. `choice`: the picked choice's id. */
     onSubmit: (name: string, choice: string) => Promise<string | null>;
     onClose: () => void;
@@ -26,6 +31,8 @@
     initial = '',
     confirmLabel,
     choices = [],
+    suggestions = [],
+    suggestionPrefix = '',
     onSubmit,
     onClose,
   }: Props = $props();
@@ -49,11 +56,24 @@
     if (!open && dialog.open) dialog.close();
   });
 
-  async function submit(event: SubmitEvent) {
+  /** Suggestions that contain what is typed (without the prefix), case ignored. */
+  const shownSuggestions = $derived.by(() => {
+    let typed = value.trim().toLowerCase();
+    if (suggestionPrefix && typed.startsWith(suggestionPrefix)) {
+      typed = typed.slice(suggestionPrefix.length);
+    }
+    return suggestions.filter((s) => s.toLowerCase().includes(typed));
+  });
+
+  function submit(event: SubmitEvent) {
     event.preventDefault();
+    void submitName(value);
+  }
+
+  async function submitName(name: string) {
     busy = true;
     try {
-      error = await onSubmit(value, choice);
+      error = await onSubmit(name, choice);
       if (!error) onClose();
     } finally {
       busy = false;
@@ -82,6 +102,22 @@
               active={choice === c.id}
               disabled={busy}
               onclick={() => (choice = c.id)}
+            />
+          {/each}
+        </ChipRow>
+      </div>
+    {/if}
+    {#if shownSuggestions.length}
+      <div class="choices">
+        <ChipRow label="Suggestions">
+          {#each shownSuggestions as s (s)}
+            <Chip
+              label={suggestionPrefix + s}
+              disabled={busy}
+              onclick={() => {
+                value = s;
+                void submitName(s);
+              }}
             />
           {/each}
         </ChipRow>
