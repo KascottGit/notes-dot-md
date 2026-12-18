@@ -10,7 +10,7 @@
     open: boolean;
     loading: boolean;
     error: string | null;
-    items: { id: string; title: string; category: string; when: string; board: boolean }[];
+    items: { id: string; title: string; category: string; when: string; kind: string }[];
     onRestore: (id: string) => void;
     onClose: () => void;
     /** Shown inside the dialog, e.g. a toast. */
@@ -48,7 +48,7 @@
           <div class="text">
             <span class="title" title={item.title}>{item.title}</span>
             <span class="meta">
-              {item.board ? 'Board' : 'Note'} · {item.category} · deleted {item.when}
+              {item.kind} · {item.category} · deleted {item.when}
             </span>
           </div>
           <IconButton

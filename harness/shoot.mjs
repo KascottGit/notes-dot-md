@@ -4,7 +4,7 @@
  *   npm run shots -- --scene note,board --view phone --theme dark
  *   npm run shots -- --scene note --click "More" --click "Tags"
  *
- * --scene  list, note, board, loading, loading-board, empty (default: all)
+ * --scene  list, note, board, story, loading, loading-board, empty (default: all)
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
  * --click  a button's name, pressed before the screenshot; repeat for more
@@ -24,6 +24,7 @@ const SCENES = {
   list: '',
   note: '#/n/note',
   board: '#/n/board',
+  story: '#/n/story',
   loading: '?loading#/n/note',
   'loading-board': '?loading#/n/board',
   empty: '?empty',

@@ -13,6 +13,9 @@ import {
   folderContents,
   getNote,
   isBoardNote,
+  isStoryNote,
+  propertyChanges,
+  typeProperties,
   isPinned,
   listCategories,
   listCategoriesAndNotes,
@@ -427,6 +430,21 @@ describe('note type', () => {
     const back = await setNoteProperties(drive, note, { type: null });
     expect(isBoardNote(back)).toBe(false);
     expect(files.get(note.id)!.appProperties).toEqual(APP_PROPERTIES);
+  });
+
+  it('marks stories like boards, from the first line', async () => {
+    const { drive, defaultId } = await withFolders();
+    const story = '<!-- notes.md:story -->\n\nA logline.\n\n##\n';
+    expect(typeProperties(story)).toEqual({ type: 'story' });
+    expect(typeProperties('<!-- notes.md:board -->\n')).toEqual({ type: 'board' });
+    expect(typeProperties('Just text')).toEqual({});
+
+    const note = await createNote(drive, defaultId, 'Tale', story, typeProperties(story));
+    expect(isStoryNote(note)).toBe(true);
+    expect(isBoardNote(note)).toBe(false);
+    // No preview line for a story; a note's marker removed makes it a note again.
+    expect(propertyChanges(note, story)).toEqual({});
+    expect(propertyChanges(note, 'A logline.')).toEqual({ type: null, preview: 'A logline.' });
   });
 });
 

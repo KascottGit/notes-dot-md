@@ -47,6 +47,24 @@ const total = 120 + 45;
 ${'A longer paragraph that wraps over several lines in the note column. '.repeat(6)}
 `;
 
+const STORY = `<!-- notes.md:story -->
+A town slides an inch downhill every night, and only the baker notices.
+
+## Opening image
+#setup The empty town at dawn, every door a little lower than yesterday.
+
+##
+A tile with no title: just a beat.
+
+# Act two
+
+## The tower leans
+#conflict The church tower creaks. The mayor calls it settling.
+
+## Night
+Rain. The baker measures the gap under her door again.
+`;
+
 const BOARD = `<!-- notes.md:board -->
 
 # Todo
@@ -89,6 +107,7 @@ export const sampleFiles: Partial<FakeFile>[] = [
   ),
   note('note', 'Weekend plan', 'general', KITCHEN_SINK, { 'tag.home': 'green' }),
   note('board', 'Project board', 'school', BOARD, { type: 'board' }),
+  note('story', 'The sliding town', 'ideas', STORY, { type: 'story' }),
   note(
     'long-title',
     'A note with a title that is much longer than the forty characters a card has room for',

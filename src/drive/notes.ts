@@ -8,7 +8,7 @@
  * Notes are identified by Drive file id, never by path or title.
  * Nothing is ever hard-deleted: delete means `trashed: true`.
  */
-import { isBoard } from '../editor/board';
+import { documentMarker } from '../editor/board';
 import { previewText } from '../editor/markdown';
 import type { StorageLike } from '../store/storage';
 import type { DriveClient } from './client';
@@ -560,6 +560,31 @@ export function isBoardNote(note: Note): boolean {
   return note.appProperties['type'] === 'board';
 }
 
+/** Is this note a story? Marked on the file like a board (`appProperties.type`). */
+export function isStoryNote(note: Note): boolean {
+  return note.appProperties['type'] === 'story';
+}
+
+export type NoteKind = 'note' | 'board' | 'story';
+
+/** What the note is, from the mark on the file. */
+export function noteKind(note: Note): NoteKind {
+  return isBoardNote(note) ? 'board' : isStoryNote(note) ? 'story' : 'note';
+}
+
+/** Each kind's name and icon (`ui/icons.ts`), as the New menu and the list show them. */
+export const NOTE_KINDS = {
+  note: { label: 'Note', icon: 'text' },
+  board: { label: 'Board', icon: 'board' },
+  story: { label: 'Story', icon: 'story' },
+} as const satisfies Record<NoteKind, { label: string; icon: string }>;
+
+/** The `type` app property a text calls for: its first line's marker, if any. */
+export function typeProperties(text: string): Record<string, string> {
+  const type = documentMarker(text);
+  return type ? { type } : {};
+}
+
 /** Drive allows 124 bytes per app property, key and value together. */
 export const PREVIEW_MAX_BYTES = 124 - 'preview'.length;
 
@@ -570,15 +595,16 @@ export function notePreview(note: Note): string {
 
 /**
  * App properties that follow from a note's text and differ from what the file
- * has: the board type and the preview line for the list (none for boards).
+ * has: the type (board or story) and the preview line for the list (none for
+ * boards and stories).
  * A `tags` list from an earlier version is removed. Sent along with every
  * save, by the app and by the connector.
  */
 export function propertyChanges(note: Note, text: string): PropertyChanges {
-  const board = isBoard(text);
-  const preview = board ? '' : previewText(text, note.title, PREVIEW_MAX_BYTES);
+  const type = documentMarker(text);
+  const preview = type ? '' : previewText(text, note.title, PREVIEW_MAX_BYTES);
   const wanted: PropertyChanges = {
-    type: board ? 'board' : null,
+    type,
     preview: preview || null,
     tags: null,
   };

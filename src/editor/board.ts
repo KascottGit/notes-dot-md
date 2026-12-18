@@ -10,6 +10,8 @@
 import { findTags, TAG_WORD } from './tags';
 
 export const BOARD_MARKER = '<!-- notes.md:board -->';
+/** A story (SPEC "Story") has the same shape as a board; `story.ts` builds on this module. */
+export const STORY_MARKER = '<!-- notes.md:story -->';
 export const ARCHIVE_TITLE = 'Archive';
 export const NEW_BOARD_TEXT = `${BOARD_MARKER}\n\n# Todo\n\n# Ongoing\n\n# Done\n`;
 
@@ -59,16 +61,26 @@ export interface BoardColumn {
   archive: boolean;
 }
 
+/**
+ * A board, or a story. In a story, `columns[0]` is always the leading group:
+ * the tiles before the first chapter, with no heading (an empty `heading` span
+ * where its tiles start) and no intro; the other columns are its chapters.
+ */
 export interface Board {
-  /** Text between the marker line and the first column. */
+  /** Text between the marker line and the first column (in a story, the first heading). */
   intro: Span;
   columns: BoardColumn[];
 }
 
+/** The document type its first line marks, if any. */
+export function documentMarker(text: string): 'board' | 'story' | null {
+  const first = (text.replace(/^\uFEFF/, '').split('\n', 1)[0] ?? '').trim();
+  return first === BOARD_MARKER ? 'board' : first === STORY_MARKER ? 'story' : null;
+}
+
 /** Is this note a board? The marker must be the first line. */
 export function isBoard(text: string): boolean {
-  const first = text.replace(/^\uFEFF/, '').split('\n', 1)[0] ?? '';
-  return first.trim() === BOARD_MARKER;
+  return documentMarker(text) === 'board';
 }
 
 interface Line {
@@ -138,10 +150,13 @@ export function openFence(text: string): string | null {
  * typing `#tag` at the start of a line is not a heading.
  */
 const BOARD_HEADING = /^ {0,3}(#{1,2})[ \t]/;
+/** In a story, a bare `##` line is also a tile: one with no title. */
+const UNTITLED_TILE = /^ {0,3}##[ \t]*$/;
 
-function headingLevel(line: string): 1 | 2 | 0 {
+function headingLevel(line: string, story: boolean): 1 | 2 | 0 {
   const m = BOARD_HEADING.exec(line);
-  return m ? (m[1]!.length as 1 | 2) : 0;
+  if (m) return m[1]!.length as 1 | 2;
+  return story && UNTITLED_TILE.test(line) ? 2 : 0;
 }
 
 /** Heading text without the hashes and an optional closing `##` sequence. */
@@ -163,24 +178,46 @@ function contentSpan(lines: readonly Line[], start: number, end: number, textEnd
   return { from, to: last > start ? lines[last]!.to : from };
 }
 
+/**
+ * Columns and cards of a board. A story (its marker on the first line) parses
+ * the same way, with three differences: cards before the first `#` heading form
+ * the leading group (`columns[0]`, always there), a bare `##` line is a card
+ * with no title, and no column is the Archive.
+ */
 export function parseBoard(text: string): Board {
+  const marker = documentMarker(text);
+  const story = marker === 'story';
   const lines = splitLines(text);
   const inCode = codeLines(lines);
   const headings: { index: number; level: 1 | 2 }[] = [];
   lines.forEach((line, i) => {
-    if (i === 0 && isBoard(text)) return;
-    const level = inCode[i] ? 0 : headingLevel(line.text);
+    if (i === 0 && marker) return;
+    const level = inCode[i] ? 0 : headingLevel(line.text, story);
     if (level) headings.push({ index: i, level });
   });
 
   const lineStart = (i: number) => (i < lines.length ? lines[i]!.from : text.length);
   const firstColumn = headings.findIndex((h) => h.level === 1);
-  const introStart = isBoard(text) ? 0 : -1;
-  const introEnd = firstColumn === -1 ? lines.length : headings[firstColumn]!.index;
+  // A story's leading group starts at its first heading of either level.
+  const first = story ? (headings.length ? 0 : -1) : firstColumn;
+  const introStart = marker ? 0 : -1;
+  const introEnd = first === -1 ? lines.length : headings[first]!.index;
   const intro = contentSpan(lines, introStart, introEnd, text.length);
 
   const columns: BoardColumn[] = [];
-  for (let h = Math.max(firstColumn, 0); firstColumn !== -1 && h < headings.length; h++) {
+  if (story) {
+    const at = lineStart(introEnd);
+    const end = firstColumn === -1 ? lines.length : headings[firstColumn]!.index;
+    columns.push({
+      title: '',
+      heading: { from: at, to: at },
+      intro: { from: at, to: at },
+      block: { from: at, to: lineStart(end) },
+      cards: [],
+      archive: false,
+    });
+  }
+  for (let h = Math.max(first, 0); first !== -1 && h < headings.length; h++) {
     const head = headings[h]!;
     const line = lines[head.index]!;
     // Where this heading's section ends: the next heading of any level.
@@ -200,7 +237,7 @@ export function parseBoard(text: string): Board {
         intro: contentSpan(lines, head.index, next, text.length),
         block: { from: line.from, to: lineStart(columnEnd) },
         cards: [],
-        archive: title.toLowerCase() === ARCHIVE_TITLE.toLowerCase(),
+        archive: !story && title.toLowerCase() === ARCHIVE_TITLE.toLowerCase(),
       });
     } else {
       const body = contentSpan(lines, head.index, next, text.length);
@@ -520,8 +557,13 @@ function insertBlock(text: string, at: number, block: string): string {
 }
 
 function removeSpan(text: string, span: Span): { text: string; block: string } {
+  const before = text.slice(0, span.from);
   return {
-    text: text.slice(0, span.from) + text.slice(span.to),
+    // Taken from the end: no blank lines left hanging there.
+    text:
+      span.to >= text.length
+        ? before.replace(/\n(?:[ \t]*\n)+$/, '\n')
+        : before + text.slice(span.to),
     block: text.slice(span.from, span.to),
   };
 }

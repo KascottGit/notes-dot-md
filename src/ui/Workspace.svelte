@@ -21,6 +21,10 @@
     setPinned,
     isBoardNote,
     isPinned,
+    NOTE_KINDS,
+    noteKind,
+    typeProperties,
+    type NoteKind,
     trashNote,
     untrashNote,
     type Category,
@@ -34,6 +38,7 @@
     parseBoard,
     visibleColumns,
   } from '../editor/board';
+  import { NEW_STORY_TEXT } from '../editor/story';
   import { countWords, driveImageIds } from '../editor/markdown';
   import type { TagSuggestion } from '../editor/tagComplete';
   import { savedTags, TAG_PROPERTY } from '../store/tagColors';
@@ -762,10 +767,10 @@
   let listedNote: Note | null = null;
 
   /**
-   * A new note or board: its screen opens at once, with the title selected,
-   * and the file is created in the background (SPEC "New note").
+   * A new note, board or story: its screen opens at once, with the title
+   * selected, and the file is created in the background (SPEC "New note").
    */
-  async function newNote(kind: 'note' | 'board' = 'note') {
+  async function newNote(kind: NoteKind = 'note') {
     if (!folders) return;
     openError = null;
     if (!(await settleCreating())) return;
@@ -785,14 +790,14 @@
       modifiedTime: now,
       version: '0',
       canEdit: true,
-      appProperties: kind === 'board' ? { type: 'board' } : {},
+      appProperties: kind === 'note' ? {} : { type: kind },
     };
     session?.dispose();
     session = null;
     sessionState = null;
     creating = draft;
     fadeIn = false;
-    loadText(kind === 'board' ? NEW_BOARD_TEXT : '', false);
+    loadText(kind === 'board' ? NEW_BOARD_TEXT : kind === 'story' ? NEW_STORY_TEXT : '', false);
     view = 'editor';
     await tick();
     header?.focusTitle();
@@ -803,13 +808,7 @@
   async function createInBackground(draft: Note): Promise<boolean> {
     const text = editor?.getText() ?? '';
     try {
-      const note = await createNote(
-        drive,
-        draft.folderId,
-        'Untitled',
-        text,
-        isBoard(text) ? { type: 'board' } : {},
-      );
+      const note = await createNote(drive, draft.folderId, 'Untitled', text, typeProperties(text));
       notes = [...notes, note];
       createdHere.add(note.id);
       const title = creating?.title ?? 'Untitled';
@@ -940,7 +939,7 @@
       );
       let copy = await createNote(drive, folderId, `${note.title} copy`, text, {
         ...Object.fromEntries(tags),
-        ...(isBoard(text) ? { type: 'board' } : {}),
+        ...typeProperties(text),
       });
       const copies = await copyNoteImages(drive, folders.rootId, driveImageIds(text), copy.id);
       if (copies.size > 0) {
@@ -1086,8 +1085,7 @@
       {loading}
       error={listError}
       onOpen={(note) => openNote(note, false, true)}
-      onNew={() => newNote()}
-      onNewBoard={() => newNote('board')}
+      onNew={(kind) => newNote(kind)}
       onSelectCategory={(id) => (selectedCategory = id)}
       onSort={selectSort}
       onQuery={noteSearch.search}
@@ -1234,7 +1232,7 @@
     title: d.note.title,
     category: categories.find((c) => c.id === d.note.folderId)?.name ?? '',
     when: deleted.when(d.trashedTime),
-    board: isBoardNote(d.note),
+    kind: NOTE_KINDS[noteKind(d.note)].label,
   }))}
   onRestore={(id) => void deleted.restore(id)}
   onClose={deleted.close}

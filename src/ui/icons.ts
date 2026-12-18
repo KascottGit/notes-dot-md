@@ -36,6 +36,9 @@ export const ICONS = {
   // Boards: open as board / open as text, due date
   board: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15M14.5 4.5v15"/>',
   text: '<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>',
+  // Stories: a stack of tiles
+  story:
+    '<rect x="4.5" y="3.5" width="15" height="5" rx="1.5"/><rect x="4.5" y="10.5" width="15" height="5" rx="1.5"/><path d="M4.5 20.5h15"/>',
   calendar:
     '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   sort: '<path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/>',

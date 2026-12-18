@@ -1,6 +1,14 @@
 <!-- The note list: search, category filter, sort, and the notes themselves. -->
 <script lang="ts">
-  import { isBoardNote, isPinned, notePreview, type Category, type Note } from '../drive/notes';
+  import {
+    isPinned,
+    NOTE_KINDS,
+    noteKind,
+    notePreview,
+    type Category,
+    type Note,
+    type NoteKind,
+  } from '../drive/notes';
   import {
     countByCategory,
     filterNotes,
@@ -37,8 +45,7 @@
     loading: boolean;
     error: string | null;
     onOpen: (note: Note) => void;
-    onNew: () => void;
-    onNewBoard: () => void;
+    onNew: (kind: NoteKind) => void;
     onSelectCategory: (id: string | null) => void;
     onSort: (sort: SortOrder) => void;
     onQuery: (query: string) => void;
@@ -67,7 +74,6 @@
     error,
     onOpen,
     onNew,
-    onNewBoard,
     onSelectCategory,
     onSort,
     onQuery,
@@ -91,10 +97,7 @@
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
   /** What the New button can make. */
-  const NEW_ITEMS = [
-    { id: 'note', label: 'Note', icon: 'text' },
-    { id: 'board', label: 'Board', icon: 'board' },
-  ] as const;
+  const NEW_ITEMS = (['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] }));
   let newOpen = $state(false);
   let newButton = $state<HTMLButtonElement>();
 
@@ -294,18 +297,14 @@
           {note.title}
         </span>
         <!-- Always the line's room (empty for boards and empty notes), so all cards are the same height. -->
-        <span class="preview" aria-hidden={!notePreview(note) || isBoardNote(note)}>
-          {isBoardNote(note) ? '\u00a0' : notePreview(note) || '\u00a0'}
+        <span class="preview" aria-hidden={!notePreview(note) || noteKind(note) !== 'note'}>
+          {noteKind(note) !== 'note' ? '\u00a0' : notePreview(note) || '\u00a0'}
         </span>
-        <!-- Board or note: the same icons as the header's switch between board and text. -->
+        <!-- Note, board or story: the same icons as the New menu (and the header's switch between board and text). -->
         {#snippet kind()}
-          <span
-            class="kind"
-            role="img"
-            aria-label={isBoardNote(note) ? 'Board' : 'Note'}
-            title={isBoardNote(note) ? 'Board' : 'Note'}
-          >
-            <Icon name={isBoardNote(note) ? 'board' : 'text'} size={13} />
+          {@const k = NOTE_KINDS[noteKind(note)]}
+          <span class="kind" role="img" aria-label={k.label} title={k.label}>
+            <Icon name={k.icon} size={13} />
           </span>
         {/snippet}
         <span class="meta">
@@ -360,10 +359,10 @@
       </button>
       {#if newOpen}
         <Menu
-          items={[...NEW_ITEMS]}
+          items={NEW_ITEMS}
           label="New"
           anchor={newButton}
-          onSelect={(item) => (item.id === 'board' ? onNewBoard() : onNew())}
+          onSelect={(item) => onNew(item.id)}
           onClose={() => (newOpen = false)}
         >
           {#snippet item(it)}
@@ -507,7 +506,7 @@
     aria-hidden="true"
   >
     <span class="ghost-title">
-      <Icon name={isBoardNote(dragNote) ? 'board' : 'text'} size={14} />
+      <Icon name={NOTE_KINDS[noteKind(dragNote)].icon} size={14} />
       <span>{dragNote.title}</span>
     </span>
     <span class="ghost-to" class:none={!overName}>
