@@ -1,7 +1,10 @@
-<!-- The app name and account, at the top of the note list. -->
+<!-- The app name and the account menu, at the top of the note list. -->
 <script lang="ts">
   import type { Account } from '../drive/account';
+  import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
+  import Menu from './Menu.svelte';
+  import type { IconName } from './icons';
 
   interface Props {
     account: Account | null;
@@ -13,31 +16,67 @@
   }
 
   let { account, onDeleted, onSignOut, onExpireToken }: Props = $props();
+
+  interface AccountItem {
+    id: string;
+    label: string;
+    group?: string;
+    icon: IconName;
+    run: () => void;
+  }
+
+  /** Under the signed-in address as the menu's heading. */
+  const items = $derived.by(() => {
+    const group = account?.emailAddress || undefined;
+    const list: AccountItem[] = [
+      { id: 'deleted', label: 'Recently deleted', group, icon: 'deleted', run: onDeleted },
+    ];
+    if (onExpireToken) {
+      list.push({
+        id: 'expire',
+        label: 'Expire token (dev)',
+        group,
+        icon: 'expire',
+        run: onExpireToken,
+      });
+    }
+    list.push({ id: 'signout', label: 'Sign out', group, icon: 'logout', run: onSignOut });
+    return list;
+  });
+
+  let open = $state(false);
+  let button = $state<HTMLElement>();
 </script>
 
 <div class="brand">
   <span class="app">notes.md</span>
   {#if import.meta.env.DEV}<span class="dev">dev</span>{/if}
-  <span class="email" title={account?.emailAddress}>{account?.emailAddress ?? ''}</span>
-  {#if onExpireToken}
-    <IconButton icon="expire" label="Expire token (dev)" onclick={onExpireToken} />
+  <span class="account" bind:this={button}>
+    <IconButton
+      icon="account"
+      label="Account"
+      title={account ? `Account (${account.emailAddress})` : 'Account'}
+      onclick={() => (open = !open)}
+    />
+  </span>
+  {#if open}
+    <Menu
+      {items}
+      label="Account"
+      anchor={button}
+      onSelect={(item) => item.run()}
+      onClose={() => (open = false)}
+    >
+      {#snippet item(it)}
+        <span class="item"><Icon name={it.icon} />{it.label}</span>
+      {/snippet}
+    </Menu>
   {/if}
-  <IconButton
-    icon="deleted"
-    label="Recently deleted"
-    title="Recently deleted notes"
-    onclick={onDeleted}
-  />
-  <IconButton
-    icon="logout"
-    label="Sign out"
-    title={account ? `Sign out (${account.emailAddress})` : 'Sign out'}
-    onclick={onSignOut}
-  />
 </div>
 
 <style>
   .brand {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -62,15 +101,15 @@
     text-transform: uppercase;
   }
 
-  .email {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-muted);
-    font-size: 0.8125rem;
-    text-align: right;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .account {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
   }
 
   /* Keep the width while the list slides closed (Workspace), so nothing reflows. */

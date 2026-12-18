@@ -24,6 +24,7 @@ export const ICONS = {
     '<path d="M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM12 17v-6M9.5 13.5L12 11l2.5 2.5"/>',
   fileWord: '<path d="M6.5 3.5h8l4 4v13h-12zM14.5 3.5v4h4M9 12l1.2 5 1.8-4 1.8 4 1.2-5"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  account: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 16l4-4-4-4M19 12H9"/>',
   expire: '<path d="M7 4h10M7 20h10M8 4c0 5 8 5 8 8s-8 3-8 8M16 4c0 5-8 5-8 8s8 3 8 8"/>',
   chevronDown: '<path d="M7 10l5 5 5-5"/>',
