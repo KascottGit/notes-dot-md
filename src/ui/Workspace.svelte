@@ -1342,9 +1342,10 @@
 
 <style>
   .workspace {
-    display: grid;
     /* Wide enough for two columns of notes on larger screens. */
-    grid-template-columns: clamp(300px, 36vw, 520px) minmax(0, 1fr);
+    --sidebar-width: clamp(300px, 36vw, 520px);
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     flex: 1;
     min-height: 0;
   }
@@ -1356,9 +1357,11 @@
     border-right: 1px solid var(--border);
   }
 
-  /* Wider screens: the note list can be hidden; it slides closed and open. */
+  /* Wider screens: the note list can be hidden. It keeps its width and slides
+     off to the left while its column closes, so nothing in it squeezes. */
   @media (min-width: 900px) {
     .workspace {
+      overflow: hidden;
       transition: grid-template-columns 200ms ease;
     }
 
@@ -1367,14 +1370,17 @@
     }
 
     aside {
-      overflow: hidden;
+      width: var(--sidebar-width);
+      transition: transform 200ms ease;
     }
 
     /* Hidden after the slide: not clickable and out of the Tab order. */
     .collapsed aside {
-      border-right-color: transparent;
+      transform: translateX(-100%);
       visibility: hidden;
-      transition: visibility 0s 200ms;
+      transition:
+        transform 200ms ease,
+        visibility 0s 200ms;
     }
   }
 
