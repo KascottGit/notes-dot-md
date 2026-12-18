@@ -8,8 +8,10 @@ import {
   historyKeymap,
   isolateHistory,
   redo,
+  redoDepth,
   toggleComment,
   undo,
+  undoDepth,
 } from '@codemirror/commands';
 import { deleteMarkupBackward } from '@codemirror/lang-markdown';
 import { codeFolding, syntaxHighlighting } from '@codemirror/language';
@@ -129,6 +131,8 @@ export interface Editor {
   /** Undo or redo the last edit, without taking focus. */
   undo(): void;
   redo(): void;
+  /** Whether there is an edit to undo, and one to redo. */
+  canUndo(): { undo: boolean; redo: boolean };
   /** The first line, without reading the whole text. */
   firstLine(): string;
   /** Start over with a new document and an empty undo history. */
@@ -414,6 +418,7 @@ export function createEditor(options: EditorOptions): Editor {
     scroller: () => view.scrollDOM,
     undo: () => void undo(view),
     redo: () => void redo(view),
+    canUndo: () => ({ undo: undoDepth(view.state) > 0, redo: redoDepth(view.state) > 0 }),
     firstLine: () => view.state.doc.line(1).text,
     load(doc, readOnly) {
       view.setState(makeState(doc, readOnly));

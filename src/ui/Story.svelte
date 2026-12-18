@@ -882,6 +882,13 @@
     padding: 12px 16px 48px;
   }
 
+  /* The last tile scrolls clear of the floating Undo and Redo (UndoPill). */
+  @media (max-width: 899px) {
+    .stack {
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+  }
+
   .intro {
     padding: 4px 4px 12px 12px;
   }

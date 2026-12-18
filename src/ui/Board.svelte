@@ -1438,6 +1438,8 @@
       flex-direction: column;
       align-items: stretch;
       gap: 16px;
+      /* The last column scrolls clear of the floating Undo and Redo (UndoPill). */
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
       overflow: visible;
     }
 

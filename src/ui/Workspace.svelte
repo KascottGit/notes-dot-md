@@ -79,6 +79,7 @@
   import Toast from './Toast.svelte';
   import { downloadFile } from './download';
   import Toolbar from './Toolbar.svelte';
+  import UndoPill from './UndoPill.svelte';
   import { createCategoryActions } from './categoryActions';
   import { errorText, type ToastMessage } from './messages';
   import { createNoteImages } from './noteImages';
@@ -751,7 +752,10 @@
         doc: text,
         readOnly,
         onChange: () => session?.edited(),
-        onDocChange: syncBoard,
+        onDocChange: () => {
+          syncBoard();
+          syncHistory();
+        },
         onSave: () => void session?.save(),
         onBlur: () => void session?.save(),
         tags: tagSuggestions,
@@ -770,6 +774,14 @@
     headingCount = editor?.outline().headings.length ?? 0;
     editorReady = editor !== null;
     textVersion++;
+    syncHistory();
+  }
+
+  /** Whether the open note (or board, story) has an edit to undo or redo, for the phone Undo pill. */
+  let undoState = $state({ undo: false, redo: false });
+  function syncHistory() {
+    const next = editor?.canUndo() ?? { undo: false, redo: false };
+    if (next.undo !== undoState.undo || next.redo !== undoState.redo) undoState = next;
   }
 
   /** Save the editor's text to this note from now on. `text` is what Drive has. */
@@ -1396,6 +1408,14 @@
         }}
       />
     {/if}
+    {#if headerState && !opening && !headerState.readOnly && (undoState.undo || undoState.redo)}
+      <UndoPill
+        canUndo={undoState.undo}
+        canRedo={undoState.redo}
+        onUndo={() => editor?.undo()}
+        onRedo={() => editor?.redo()}
+      />
+    {/if}
     <div class="editor-box" class:hidden={!headerState || opening || layoutMode}>
       <div class="editor" class:fade={fadeIn} bind:this={editorEl}></div>
       {#if editorReady && headerState && !opening && !layoutMode}
@@ -1574,6 +1594,7 @@
   }
 
   .main {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -1684,6 +1705,12 @@
     .main:has(:global(input[type='date']:focus)) > :global(.toolbar),
     .main > :global(.toolbar:focus-within) {
       display: block;
+    }
+
+    /* The floating Undo and Redo stay away while a text field has focus (the format bar has them). */
+    .main:has(:global(:is(input, textarea, [contenteditable='true']):focus)) > :global(.undo-pill),
+    .main > :global(.toolbar:focus-within) ~ :global(.undo-pill) {
+      display: none;
     }
 
     /* A hardware keyboard: no on-screen keyboard under the bar, so keep the home indicator clear. */
