@@ -295,6 +295,21 @@ function uniqueTags(lines: readonly string[]): string[] {
   return [...seen.values()];
 }
 
+/**
+ * Where a card's first tag is in the text (`#` included): the one `tags[0]`
+ * names, found the same way (title first, then the body, not in fenced code).
+ */
+export function firstTagSpan(text: string, card: BoardCard): Span | null {
+  const lines = splitLines(text.slice(card.block.from, card.block.to), card.block.from);
+  const inCode = codeLines(lines);
+  for (const [i, line] of lines.entries()) {
+    if (i > 0 && inCode[i]) continue;
+    const found = findTags(line.text)[0];
+    if (found) return { from: line.from + found.from, to: line.from + found.to };
+  }
+  return null;
+}
+
 /** Does a card have this tag (without `#`, any case)? */
 export function hasTag(card: BoardCard, tag: string): boolean {
   const wanted = tag.toLowerCase();

@@ -36,6 +36,10 @@
     noun?: string;
     /** The title may be empty (story tiles); it then shows nothing until tapped. */
     optionalTitle?: boolean;
+    /** Story tiles: the tag whose saved color the tile shows (its first tag). */
+    colorTag?: string | undefined;
+    /** Only the title row ("Titles only" in a story). */
+    collapsed?: boolean;
     /** Touch screens, swipe left to right: move the card to the top of this column (Done). */
     toDone?: { title: string; run: () => void } | null;
     /** Pointer down on the title row: the board decides between a tap (rename) and a drag. */
@@ -61,6 +65,8 @@
     onMore,
     noun = 'card',
     optionalTitle = false,
+    colorTag,
+    collapsed = false,
     toDone = null,
     onPress,
     onFocus,
@@ -94,7 +100,16 @@
     ? { icon: 'check', label: toDone.title, color: 'var(--done-strong)', run: toDone.run }
     : null}
 >
-  <article class="card reveal-host" class:dragging class:done bind:this={el} data-card={index}>
+  <article
+    class="card reveal-host"
+    class:dragging
+    class:done
+    class:collapsed
+    class:colored={colorTag !== undefined}
+    data-tag={colorTag?.toLowerCase()}
+    bind:this={el}
+    data-card={index}
+  >
     <div
       class="title-row"
       class:editing
@@ -121,7 +136,7 @@
           label={`${Noun} title`}
           readonly={readOnly}
           allowEmpty={optionalTitle}
-          placeholder={optionalTitle ? 'Title' : undefined}
+          placeholder={optionalTitle ? (collapsed ? `Untitled ${noun}` : 'Title') : undefined}
           wrap
           onCommit={onRename}
         />
@@ -168,15 +183,17 @@
         </span>
       {/if}
     </div>
-    <CardBody
-      text={body}
-      {readOnly}
-      hint="Add details…"
-      onChange={onBody}
-      {onFocus}
-      {onDestroyed}
-      {onSave}
-    />
+    {#if !collapsed}
+      <CardBody
+        text={body}
+        {readOnly}
+        hint="Add details…"
+        onChange={onBody}
+        {onFocus}
+        {onDestroyed}
+        {onSave}
+      />
+    {/if}
   </article>
 </SwipeItem>
 
@@ -191,6 +208,15 @@
 
   .card.dragging {
     opacity: 0.35;
+  }
+
+  .card.collapsed {
+    padding-bottom: 0;
+  }
+
+  /* A story tile in its first tag's saved color: a stripe down its left edge. */
+  .card.colored {
+    box-shadow: inset 4px 0 0 var(--tag-color, transparent);
   }
 
   /* A long title wraps; the task count and delete stay level with its first line. */
@@ -213,6 +239,11 @@
   /* A tile with no title shows "Title" only while it is being typed. */
   .title-row:not(.editing) .title :global(.inline-name::placeholder) {
     color: transparent;
+  }
+
+  /* With titles only, an untitled tile says so. */
+  .card.collapsed .title-row:not(.editing) .title :global(.inline-name::placeholder) {
+    color: var(--text-muted);
   }
 
   .title {

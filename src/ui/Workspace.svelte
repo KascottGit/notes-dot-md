@@ -133,6 +133,8 @@
   let fadeIn = $state(false);
   let board = $state<Board>();
   let story = $state<Story>();
+  /** What to do with the tag made in the New tag dialog, besides saving it (a story tile's color). */
+  let useNewTag: ((tag: string) => void) | null = null;
   /** The open note's first line is the board or story marker: it has a view of its own. */
   let layoutKind = $state<'board' | 'story' | null>(null);
   const layoutFile = $derived(layoutKind !== null);
@@ -1164,6 +1166,10 @@
         boardView={layoutKind ? (layoutMode ? layoutKind : 'text') : null}
         layoutKind={layoutKind ?? 'board'}
         onToggleBoard={opening ? undefined : toggleBoard}
+        titlesOnly={story?.isTitlesOnly() ?? false}
+        onTitlesOnly={layoutMode && layoutKind === 'story' && !opening
+          ? () => story?.toggleTitlesOnly()
+          : undefined}
       />
       {#if opening}
         <!-- Shown already, so nothing jumps when the text arrives. -->
@@ -1207,6 +1213,11 @@
         onSave={() => void session?.save()}
         onToast={(message, undo) => {
           toast = { message, ...(undo ? { action: { label: 'Undo', run: undo } } : {}) };
+        }}
+        tagColors={tags.colors}
+        onNewTag={(use) => {
+          useNewTag = use;
+          tags.adding = true;
         }}
       />
     {:else if headerState && !opening && layoutMode}
@@ -1269,8 +1280,16 @@
   title="New tag"
   label="Tag"
   confirmLabel="Add"
-  onSubmit={tags.add}
-  onClose={() => (tags.adding = false)}
+  onSubmit={async (raw) => {
+    const error = await tags.add(raw);
+    // A story tile's "New tag…": the tile takes the tag once it is saved.
+    if (!error) useNewTag?.(raw.trim().replace(/^#/, '').toLowerCase());
+    return error;
+  }}
+  onClose={() => {
+    tags.adding = false;
+    useNewTag = null;
+  }}
 />
 
 <DeletedDialog

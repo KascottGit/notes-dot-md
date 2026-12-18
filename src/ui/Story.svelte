@@ -8,9 +8,12 @@
   import { onDestroy, tick } from 'svelte';
   import type { StateCommand } from '@codemirror/state';
   import {
+    boardTags,
     cardKeys,
+    hasTag,
     moveCard,
     replaceBody,
+    type BoardCard as Tile,
     type CardRef,
     type KeyedCard,
     type Span,
@@ -26,14 +29,19 @@
     parseStory,
     renameChapter,
     renameTile,
+    setTileTag,
   } from '../editor/story';
+  import { savedTags, type TagColors } from '../store/tagColors';
   import BoardCard from './BoardCard.svelte';
   import CardBody from './CardBody.svelte';
+  import Chip from './Chip.svelte';
+  import ChipRow from './ChipRow.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import type { IconName } from './icons';
   import InlineName from './InlineName.svelte';
   import Menu from './Menu.svelte';
+  import OverviewStrip, { type StripMark, type StripState } from './OverviewStrip.svelte';
 
   interface Props {
     text: string;
@@ -42,9 +50,13 @@
     onEdit: (text: string) => void;
     onSave: () => void;
     onToast: (message: string, undo?: () => void) => void;
+    /** The story's saved tags and their colors (its Tags list). */
+    tagColors: TagColors;
+    /** Ask for a new tag (saved with a color); `use` gets it once it is saved. */
+    onNewTag: (use: (tag: string) => void) => void;
   }
 
-  let { text, readOnly, onEdit, onSave, onToast }: Props = $props();
+  let { text, readOnly, onEdit, onSave, onToast, tagColors, onNewTag }: Props = $props();
 
   const story = $derived(parseStory(text));
   const chapters = $derived(story.columns.slice(1));
@@ -64,6 +76,32 @@
       if (card >= 0) return { column, card };
     }
     return null;
+  }
+
+  // ---------------------------------------------------------- Tags and titles only
+
+  /** Show only tiles with this tag (without `#`); null shows all. Not saved. */
+  let tagFilter = $state<string | null>(null);
+  const tags = $derived.by(() => {
+    const found = boardTags(story);
+    // Keep the chosen tag in the row until it is cleared, so it can be.
+    if (tagFilter && !found.some((t) => t.tag.toLowerCase() === tagFilter!.toLowerCase())) {
+      found.unshift({ tag: tagFilter, count: 0 });
+    }
+    return found;
+  });
+  const shown = (tile: Tile) => !tagFilter || hasTag(tile, tagFilter);
+
+  /** Every tile collapsed to its title row, for reordering a long story. Not saved. */
+  let titlesOnly = $state(false);
+
+  export function isTitlesOnly(): boolean {
+    return titlesOnly;
+  }
+
+  export function toggleTitlesOnly() {
+    titlesOnly = !titlesOnly;
+    menu = null;
   }
 
   /** Which text an editor edits: the story intro, a chapter intro or a tile body (by key). */
@@ -126,7 +164,8 @@
   async function addTile(column: number, after: number) {
     const added = insertTile(text, column, after);
     if (added.tile.card < 0) return;
-    change(added.text);
+    // While filtering, a new tile gets the tag, or it would be hidden right away.
+    change(tagFilter ? setTileTag(added.text, added.tile, tagFilter) : added.text);
     await tick();
     newTile = placeKey(added.tile);
   }
@@ -162,6 +201,12 @@
     change(deleteTile(text, ref), 'Tile deleted');
   }
 
+  /** Give the tile (by key, as tiles may move meanwhile) a tag as its first one: its color. */
+  function colorTile(key: string, tag: string) {
+    const ref = refOf(key);
+    if (ref) change(setTileTag(text, ref, tag));
+  }
+
   function removeChapter(column: number) {
     const title = story.columns[column]?.title ?? '';
     change(deleteChapter(text, column), `Chapter "${title}" deleted, its tiles kept`);
@@ -169,7 +214,8 @@
 
   // ---------------------------------------------------------- Menus
 
-  type MenuItem = { id: string; label: string; icon: IconName; run: () => void };
+  /** `tag`: a saved tag, shown with a dot in its color in place of an icon. */
+  type MenuItem = { id: string; label: string; icon: IconName; tag?: string; run: () => void };
   /** The one open menu, shown under the button that opened it. */
   let menu = $state<{
     label: string;
@@ -177,6 +223,8 @@
     anchor: HTMLElement;
     /** Opens to the right of its button (the `+`), else lined up on its right edge (⋯). */
     fromLeft: boolean;
+    /** The item marked as the current choice (the tile's color). */
+    current?: string | undefined;
   } | null>(null);
   let stackEl = $state<HTMLDivElement>();
   const spot = $derived.by(() => {
@@ -217,9 +265,52 @@
   }
 
   function tileMenu(ref: CardRef, anchor: HTMLElement) {
+    const key = tileKey[ref.column]?.[ref.card]?.key;
     openMenu('Tile', anchor, [
+      ...(key
+        ? [
+            {
+              id: 'color',
+              label: 'Color…',
+              icon: 'tag' as const,
+              run: () => colorMenu(key, anchor),
+            },
+          ]
+        : []),
       { id: 'delete', label: 'Delete tile', icon: 'trash', run: () => removeTile(ref) },
     ]);
+  }
+
+  /** The menu item of a tile's color, its first tag (if saved). */
+  function currentTag(key: string): string | undefined {
+    const ref = refOf(key);
+    const tag = ref ? story.columns[ref.column]?.cards[ref.card]?.tags[0] : undefined;
+    return tag ? `tag:${tag.toLowerCase()}` : undefined;
+  }
+
+  /** The tile's color: its first tag, picked from the saved tags, or a new one. */
+  function colorMenu(key: string, anchor: HTMLElement) {
+    menu = {
+      label: 'Color',
+      anchor,
+      fromLeft: false,
+      current: currentTag(key),
+      items: [
+        ...savedTags(tagColors).map((tag) => ({
+          id: `tag:${tag}`,
+          label: `#${tag}`,
+          icon: 'tag' as const,
+          tag,
+          run: () => colorTile(key, tag),
+        })),
+        {
+          id: 'new',
+          label: 'New tag…',
+          icon: 'plus',
+          run: () => onNewTag((tag) => colorTile(key, tag)),
+        },
+      ],
+    };
   }
 
   function chapterMenu(column: number, anchor: HTMLElement) {
@@ -493,6 +584,74 @@
   }
 
   onDestroy(() => clearTimeout(litTimer));
+
+  // ---------------------------------------------------------- Overview strip
+
+  /** A chapter (`card` -1) or a tile on the strip. */
+  type StoryMark = StripMark & { column: number; card: number };
+
+  /** Changes whenever what shows may have changed, for the strip to read it again. */
+  let versionCount = 0;
+  const stripVersion = $derived.by(() => {
+    void text;
+    void titlesOnly;
+    void tagFilter;
+    return ++versionCount;
+  });
+
+  /** Chapters as headings and each shown tile as a mark in its first tag's color, by height. */
+  function readOverview(): StripState<StoryMark> {
+    if (!root) return { marks: [], current: -1 };
+    const base = root.getBoundingClientRect().top - root.scrollTop;
+    const height = Math.max(root.scrollHeight, 1);
+    const line = root.scrollTop + 40;
+    const marks: StoryMark[] = [];
+    let current = -1;
+    for (const { el, column, card } of slots()) {
+      const y = el.getBoundingClientRect().top - base;
+      const at = { top: y / height, column, card };
+      if (card < 0) {
+        marks.push({ ...at, level: 1, label: story.columns[column]?.title || 'Untitled' });
+      } else {
+        const tile = story.columns[column]?.cards[card];
+        if (!tile) continue;
+        const tag = tile.tags[0];
+        marks.push({
+          ...at,
+          level: 2,
+          label: tile.title || 'Untitled tile',
+          ...(tag === undefined ? {} : { tag }),
+        });
+      }
+      if (y <= line) current = marks.length - 1;
+    }
+    return { marks, current };
+  }
+
+  /** The tile jumped to from the strip, lit up for a moment (by place). */
+  let litTile = $state<string | null>(null);
+
+  function jumpToMark(mark: StoryMark) {
+    if (!root) return;
+    const selector =
+      mark.card < 0
+        ? `[data-chapter="${mark.column}"]`
+        : `.tile[data-column="${mark.column}"][data-card="${mark.card}"]`;
+    const el = root.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    lit = null;
+    litTile = null;
+    clearTimeout(litTimer);
+    requestAnimationFrame(() => {
+      if (mark.card < 0) lit = mark.column;
+      else litTile = placeKey(mark);
+      litTimer = setTimeout(() => {
+        lit = null;
+        litTile = null;
+      }, LIT_MS);
+    });
+  }
 </script>
 
 {#snippet plus(column: number, after: number)}
@@ -510,163 +669,222 @@
   </div>
 {/snippet}
 
-<div class="story" bind:this={root} onscroll={() => (menu = null)}>
-  <div class="stack" bind:this={stackEl}>
-    {#if story.intro.to > story.intro.from}
-      <div class="intro">
-        <CardBody
-          text={slice(story.intro)}
-          {readOnly}
-          onChange={(t) => editPart({ kind: 'intro' }, t)}
-          onFocus={(e) => focused(e, { kind: 'intro' })}
-          onDestroyed={destroyed}
-          {onSave}
-        />
-      </div>
-    {/if}
-
-    {#each story.columns as chapter, ci (ci === 0 ? 'lead' : `${ci}:${chapter.title}`)}
-      {#if ci > 0}
-        <!-- Tap the title to rename; press and hold (or drag with a mouse) to move the chapter. -->
-        <header
-          class="chapter"
-          class:movable={!readOnly}
-          class:editing={editingChapter === ci}
-          class:dragging={dragging?.kind === 'chapter' && dragging.column === ci}
-          class:jumped={lit === ci}
-          data-slot
-          data-chapter={ci}
-          data-column={ci}
-          role="presentation"
-          onpointerdown={(e) => {
-            const el = e.currentTarget;
-            if (editingChapter === ci || (e.target as Element).closest('button')) return;
-            startPress(e, { kind: 'chapter', column: ci }, el, () => editChapterTitle(ci));
-          }}
-          onmousedown={(e) => {
-            // After a tap, the browser's own mousedown must not take focus away from the title.
-            if (!(e.target as Element).closest('input, button')) e.preventDefault();
-          }}
-        >
-          <div
-            class="chapter-title"
-            onfocusin={() => (editingChapter = ci)}
-            onfocusout={() => (editingChapter = null)}
-          >
-            <InlineName
-              bind:this={chapterNames[ci]}
-              value={chapter.title}
-              label="Chapter title"
-              readonly={readOnly}
-              wrap
-              onCommit={(title) => renameChapterAt(ci, title)}
+<div class="story-box">
+  <div class="story" bind:this={root} onscroll={() => (menu = null)}>
+    <div class="stack" bind:this={stackEl}>
+      {#if tags.length > 0}
+        <div class="filter">
+          <ChipRow label="Filter tiles by tag" scroll center>
+            <Chip
+              label="All tiles"
+              active={tagFilter === null}
+              onclick={() => (tagFilter = null)}
             />
-          </div>
-          {#if !readOnly}
-            {@const at = `chapter:${ci}`}
-            <span class="chapter-more" bind:this={spots[at]}>
-              <IconButton
-                icon="more"
-                label={`More for chapter ${chapter.title}`}
-                title="More"
-                onclick={() => spots[at] && chapterMenu(ci, spots[at])}
+            {#each tags as t (t.tag.toLowerCase())}
+              {@const on = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
+              <Chip
+                label={`#${t.tag}`}
+                tag={t.tag}
+                count={t.count}
+                active={on}
+                title={on ? 'Show all tiles' : `Only tiles with #${t.tag}`}
+                onclick={() => (tagFilter = on ? null : t.tag)}
               />
-            </span>
-          {/if}
-        </header>
-        {#if chapter.intro.to > chapter.intro.from}
-          <div class="chapter-intro">
-            <CardBody
-              text={slice(chapter.intro)}
-              {readOnly}
-              onChange={(t) => editPart({ kind: 'chapterIntro', column: ci }, t)}
-              onFocus={(e) => focused(e, { kind: 'chapterIntro', column: ci })}
-              onDestroyed={destroyed}
-              {onSave}
-            />
-          </div>
-        {/if}
+            {/each}
+          </ChipRow>
+        </div>
       {/if}
-
-      {#each chapter.cards as card, i (tileKey[ci]?.[i]?.key ?? `${ci}:${i}`)}
-        {@const ref = { column: ci, card: i }}
-        {@const part = { kind: 'tile' as const, key: tileKey[ci]?.[i]?.key ?? '' }}
-        <div class="tile" data-slot data-column={ci} data-card={i}>
-          <BoardCard
-            {card}
-            index={i}
-            body={slice(card.body)}
-            noun="tile"
-            optionalTitle
+      {#if story.intro.to > story.intro.from}
+        <div class="intro">
+          <CardBody
+            text={slice(story.intro)}
             {readOnly}
-            dragging={dragging?.kind === 'tile' &&
-              dragging.ref.column === ci &&
-              dragging.ref.card === i}
-            focusTitle={newTile === placeKey(ref)}
-            onBody={(t) => editPart(part, t)}
-            onRename={(title) => renameTileAt(ref, title)}
-            onTitleDone={() => {
-              if (newTile === placeKey(ref)) newTile = null;
-            }}
-            onDelete={() => removeTile(ref)}
-            onMore={(anchor) => tileMenu(ref, anchor)}
-            onPress={(e, el, onTap) => {
-              const slot = el.closest<HTMLElement>('[data-slot]') ?? el;
-              startPress(e, { kind: 'tile', ref }, slot, onTap);
-            }}
-            onFocus={(e) => focused(e, part)}
+            onChange={(t) => editPart({ kind: 'intro' }, t)}
+            onFocus={(e) => focused(e, { kind: 'intro' })}
             onDestroyed={destroyed}
             {onSave}
           />
         </div>
-        {#if !readOnly}{@render plus(ci, i)}{/if}
-      {/each}
-      <!-- An empty chapter, or a story with no tiles or chapters: somewhere to add the first one. -->
-      {#if !readOnly && chapter.cards.length === 0 && (ci > 0 || story.columns.length === 1)}
-        {@render plus(ci, -1)}
       {/if}
-    {/each}
 
-    {#if menu && spot}
-      <div
-        class="menu-spot"
-        style:top="{spot.top}px"
-        style:left="{spot.left}px"
-        style:width="{spot.width}px"
-        style:height="{spot.height}px"
-      >
-        <Menu
-          items={menu.items}
-          label={menu.label}
-          anchor={menu.anchor}
-          left={menu.fromLeft ? Math.min(0, spot.room - 216) : undefined}
-          onSelect={(item) => item.run()}
-          onClose={() => (menu = null)}
+      {#each story.columns as chapter, ci (ci === 0 ? 'lead' : `${ci}:${chapter.title}`)}
+        {#if ci > 0}
+          <!-- Tap the title to rename; press and hold (or drag with a mouse) to move the chapter. -->
+          <header
+            class="chapter"
+            class:movable={!readOnly}
+            class:editing={editingChapter === ci}
+            class:dragging={dragging?.kind === 'chapter' && dragging.column === ci}
+            class:jumped={lit === ci}
+            data-slot
+            data-chapter={ci}
+            data-column={ci}
+            role="presentation"
+            onpointerdown={(e) => {
+              const el = e.currentTarget;
+              if (editingChapter === ci || (e.target as Element).closest('button')) return;
+              startPress(e, { kind: 'chapter', column: ci }, el, () => editChapterTitle(ci));
+            }}
+            onmousedown={(e) => {
+              // After a tap, the browser's own mousedown must not take focus away from the title.
+              if (!(e.target as Element).closest('input, button')) e.preventDefault();
+            }}
+          >
+            <div
+              class="chapter-title"
+              onfocusin={() => (editingChapter = ci)}
+              onfocusout={() => (editingChapter = null)}
+            >
+              <InlineName
+                bind:this={chapterNames[ci]}
+                value={chapter.title}
+                label="Chapter title"
+                readonly={readOnly}
+                wrap
+                onCommit={(title) => renameChapterAt(ci, title)}
+              />
+            </div>
+            {#if !readOnly}
+              {@const at = `chapter:${ci}`}
+              <span class="chapter-more" bind:this={spots[at]}>
+                <IconButton
+                  icon="more"
+                  label={`More for chapter ${chapter.title}`}
+                  title="More"
+                  onclick={() => spots[at] && chapterMenu(ci, spots[at])}
+                />
+              </span>
+            {/if}
+          </header>
+          {#if chapter.intro.to > chapter.intro.from}
+            <div class="chapter-intro">
+              <CardBody
+                text={slice(chapter.intro)}
+                {readOnly}
+                onChange={(t) => editPart({ kind: 'chapterIntro', column: ci }, t)}
+                onFocus={(e) => focused(e, { kind: 'chapterIntro', column: ci })}
+                onDestroyed={destroyed}
+                {onSave}
+              />
+            </div>
+          {/if}
+        {/if}
+
+        {#each chapter.cards as card, i (tileKey[ci]?.[i]?.key ?? `${ci}:${i}`)}
+          {@const ref = { column: ci, card: i }}
+          {@const part = { kind: 'tile' as const, key: tileKey[ci]?.[i]?.key ?? '' }}
+          {#if shown(card)}
+            <div
+              class="tile"
+              class:jumped={litTile === placeKey(ref)}
+              data-slot
+              data-column={ci}
+              data-card={i}
+            >
+              <BoardCard
+                {card}
+                index={i}
+                body={slice(card.body)}
+                noun="tile"
+                optionalTitle
+                colorTag={card.tags[0]}
+                collapsed={titlesOnly}
+                {readOnly}
+                dragging={dragging?.kind === 'tile' &&
+                  dragging.ref.column === ci &&
+                  dragging.ref.card === i}
+                focusTitle={newTile === placeKey(ref)}
+                onBody={(t) => editPart(part, t)}
+                onRename={(title) => renameTileAt(ref, title)}
+                onTitleDone={() => {
+                  if (newTile === placeKey(ref)) newTile = null;
+                }}
+                onDelete={() => removeTile(ref)}
+                onMore={(anchor) => tileMenu(ref, anchor)}
+                onPress={(e, el, onTap) => {
+                  const slot = el.closest<HTMLElement>('[data-slot]') ?? el;
+                  startPress(e, { kind: 'tile', ref }, slot, onTap);
+                }}
+                onFocus={(e) => focused(e, part)}
+                onDestroyed={destroyed}
+                {onSave}
+              />
+            </div>
+            {#if !readOnly && !titlesOnly}{@render plus(ci, i)}{/if}
+          {/if}
+        {/each}
+        <!-- An empty chapter, or a story with no tiles or chapters: somewhere to add the first one. -->
+        {#if !readOnly && chapter.cards.length === 0 && (ci > 0 || story.columns.length === 1)}
+          {@render plus(ci, -1)}
+        {/if}
+      {/each}
+
+      {#if menu && spot}
+        <div
+          class="menu-spot"
+          style:top="{spot.top}px"
+          style:left="{spot.left}px"
+          style:width="{spot.width}px"
+          style:height="{spot.height}px"
         >
-          {#snippet item(it)}
-            <span class="menu-item"><Icon name={it.icon} />{it.label}</span>
-          {/snippet}
-        </Menu>
-      </div>
+          <Menu
+            items={menu.items}
+            label={menu.label}
+            anchor={menu.anchor}
+            current={menu.current}
+            left={menu.fromLeft ? Math.min(0, spot.room - 216) : undefined}
+            onSelect={(item) => item.run()}
+            onClose={() => (menu = null)}
+          >
+            {#snippet item(it)}
+              <span class="menu-item">
+                {#if it.tag}
+                  <span class="dot" data-tag={it.tag}></span>
+                {:else}
+                  <Icon name={it.icon} />
+                {/if}
+                {it.label}
+              </span>
+            {/snippet}
+          </Menu>
+        </div>
+      {/if}
+    </div>
+
+    {#if indicator}
+      <div
+        class="drop"
+        style:left="{indicator.left}px"
+        style:top="{indicator.top}px"
+        style:width="{indicator.width}px"
+      ></div>
     {/if}
   </div>
-
-  {#if indicator}
-    <div
-      class="drop"
-      style:left="{indicator.left}px"
-      style:top="{indicator.top}px"
-      style:width="{indicator.width}px"
-    ></div>
+  {#if root}
+    <!-- The story's shape beside the scroll bar (SPEC "Overview strip"); it only reads. -->
+    <OverviewStrip read={readOverview} scroller={root} version={stripVersion} onJump={jumpToMark} />
   {/if}
 </div>
 
 <style>
+  /* Holds the overview strip beside the scroller. */
+  .story-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .story {
     position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .filter {
+    padding: 0 0 12px;
   }
 
   /* One column, 640–720px wide; the whole width on phones. */
@@ -797,6 +1015,32 @@
     display: inline-flex;
     gap: 10px;
     align-items: center;
+  }
+
+  /* A saved tag's color, where other items have their icon. */
+  .dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin: 0 3px;
+    border-radius: 50%;
+    background: var(--tag-color, var(--text-muted));
+  }
+
+  /* Lit up for a moment after a jump from the overview strip. */
+  .tile.jumped {
+    border-radius: 10px;
+    animation: tile-jumped 1600ms ease-out;
+  }
+
+  @keyframes tile-jumped {
+    from {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+
+    to {
+      box-shadow: 0 0 0 3px transparent;
+    }
   }
 
   .drop {

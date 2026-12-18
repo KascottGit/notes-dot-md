@@ -84,7 +84,27 @@ A tile with no title: just a beat.
 #conflict The church tower creaks. The mayor calls it settling.
 
 ## Night
-Rain. The baker measures the gap under her door again.
+#night Rain. The baker measures the gap under her door again.
+
+## The mayor's dinner
+#conflict Nobody mentions the soup sliding to one side of every bowl.
+
+## Counting steps
+#night The baker counts the steps to the square: one fewer than last week.
+
+# Act three
+
+## The flood
+#conflict The river meets the town halfway, a night early.
+
+## The baker's map
+#setup She pins every measurement to the wall. The lines all point the same way.
+
+## Morning
+#night The town wakes up at the bottom of the hill, and the bread is still warm.
+
+## Ending
+The last door opens onto the lake.
 `;
 
 const BOARD = `<!-- notes.md:board -->
@@ -129,7 +149,12 @@ export const sampleFiles: Partial<FakeFile>[] = [
   ),
   note('note', 'Weekend plan', 'general', KITCHEN_SINK, { 'tag.home': 'green' }),
   note('board', 'Project board', 'school', BOARD, { type: 'board' }),
-  note('story', 'The sliding town', 'ideas', STORY, { type: 'story' }),
+  note('story', 'The sliding town', 'ideas', STORY, {
+    type: 'story',
+    'tag.setup': 'teal',
+    'tag.conflict': 'red',
+    'tag.night': 'blue',
+  }),
   note('long', 'Field guide', 'travel', LONG, {
     preview: 'Notes from three summers of walking the valley.',
     'tag.trip': 'green',

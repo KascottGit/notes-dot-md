@@ -7,7 +7,7 @@
  * --scene  list, note, board, story, long, loading, loading-board, empty (default: all)
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
- * --click  a button's name, pressed before the screenshot; repeat for more
+ * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
  * --scroll scroll the open note down this many pixels first (e.g. the long scene on phones)
  *
  * Writes harness/shots/<scene>-<view>-<theme>.png and sheet.png (all of them,
@@ -102,7 +102,12 @@ try {
         });
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
         for (const label of values.click) {
-          await page.getByRole('button', { name: label }).first().click({ timeout: 5000 });
+          const named = { name: label };
+          await page
+            .getByRole('button', named)
+            .or(page.getByRole('menuitem', named))
+            .first()
+            .click({ timeout: 5000 });
         }
         if (values.scroll) {
           await page

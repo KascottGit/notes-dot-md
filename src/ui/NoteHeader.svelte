@@ -46,6 +46,10 @@
     /** What a board or story is, for the switch back from its text. */
     layoutKind?: 'board' | 'story';
     onToggleBoard?: () => void;
+    /** The story view: every tile shows only its title. */
+    titlesOnly?: boolean;
+    /** The story view: switch "Titles only" on or off. */
+    onTitlesOnly?: (() => void) | undefined;
     /** Wider screens: the note list is shown (false: hidden). */
     sidebarOpen?: boolean;
     /** Wider screens: show or hide the note list. */
@@ -79,6 +83,8 @@
     boardView = null,
     layoutKind = 'board',
     onToggleBoard,
+    titlesOnly = false,
+    onTitlesOnly,
     sidebarOpen = true,
     onToggleSidebar,
     opening = null,
@@ -123,7 +129,7 @@
   const hasOutline = $derived(!!readOutline && !!onJump && headings >= 2 && !loading);
 
   interface MoreItem {
-    id: 'board' | 'find' | 'duplicate' | 'pin' | 'export' | 'delete';
+    id: 'board' | 'titles' | 'find' | 'duplicate' | 'pin' | 'export' | 'delete';
     label: string;
     icon: IconName;
     run: () => void;
@@ -142,6 +148,14 @@
         label: laidOut ? 'Open as text' : `Open as ${layoutKind}`,
         icon: laidOut ? 'text' : layoutKind,
         run: onToggleBoard,
+      });
+    }
+    if (boardView === 'story' && onTitlesOnly) {
+      items.push({
+        id: 'titles',
+        label: titlesOnly ? 'Show whole tiles' : 'Titles only',
+        icon: 'titles',
+        run: onTitlesOnly,
       });
     }
     if (onFind) items.push({ id: 'find', label: 'Find in note', icon: 'search', run: onFind });

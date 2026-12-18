@@ -11,6 +11,7 @@ import {
   moveChapter,
   NEW_STORY_TEXT,
   parseStory,
+  setTileTag,
 } from './story';
 
 const STORY = `<!-- notes.md:story -->
@@ -255,5 +256,56 @@ describe('adding and deleting', () => {
     expect(renameChapter(STORY, 1, 'Archive')).toBe(STORY.replace('# Act two', '# Archive'));
     expect(renameChapter(STORY, 1, ' ')).toBe(STORY);
     expect(renameChapter(STORY, 0, 'X')).toBe(STORY);
+  });
+});
+
+describe('tile colors', () => {
+  const first = (text: string, column: number, card: number) =>
+    parseStory(text).columns[column]!.cards[card]!.tags[0];
+
+  it("replaces the tile's first tag, only that word", () => {
+    const next = setTileTag(STORY, { column: 0, card: 0 }, 'intro');
+    expect(next).toBe(STORY.replace('#setup The empty', '#intro The empty'));
+    expect(first(next, 0, 0)).toBe('intro');
+    expect(setTileTag(STORY, { column: 0, card: 0 }, '#SETUP')).toBe(STORY);
+  });
+
+  it('replaces a tag in the title, which comes first', () => {
+    const text = '<!-- notes.md:story -->\n\n## Fight #act2\n#rain Wet.\n';
+    expect(setTileTag(text, { column: 0, card: 0 }, 'act3')).toBe(text.replace('#act2', '#act3'));
+  });
+
+  it('skips tags in fenced code', () => {
+    const text = '<!-- notes.md:story -->\n\n## A\n```\n#not\n```\nThen #yes.\n';
+    const next = setTileTag(text, { column: 0, card: 0 }, 'new');
+    expect(next).toBe(text.replace('#yes', '#new'));
+  });
+
+  it('adds a tag to a tile without one: on its own line, or on the metadata line', () => {
+    expect(setTileTag(STORY, { column: 0, card: 1 }, 'beat')).toBe(
+      STORY.replace('##\nA tile', '##\n#beat\n\nA tile'),
+    );
+    const dated = '<!-- notes.md:story -->\n\n## A\n\u{1F4C5} 2026-12-24\nText\n';
+    expect(setTileTag(dated, { column: 0, card: 0 }, 'x')).toBe(
+      dated.replace('\u{1F4C5}', '#x \u{1F4C5}'),
+    );
+  });
+
+  it('adds a tag to an empty tile, also the last line of the file', () => {
+    expect(setTileTag(STORY, { column: 2, card: 0 }, 'end')).toBe(
+      STORY.replace('## Ending\n', '## Ending\n#end\n'),
+    );
+    expect(setTileTag(NEW_STORY_TEXT.trimEnd(), { column: 0, card: 0 }, 'a')).toBe(
+      `${NEW_STORY_TEXT}#a\n`,
+    );
+    const next = setTileTag(STORY, { column: 1, card: 1 }, 'r');
+    expect(next).toBe(STORY.replace('## Night\nRain.', '## Night\n#r\n\nRain.'));
+    expect(rebuild(next)).toBe(next);
+  });
+
+  it('leaves the text alone for a bad tag or a missing tile', () => {
+    expect(setTileTag(STORY, { column: 0, card: 0 }, 'two words')).toBe(STORY);
+    expect(setTileTag(STORY, { column: 0, card: 0 }, '12')).toBe(STORY);
+    expect(setTileTag(STORY, { column: 5, card: 0 }, 'x')).toBe(STORY);
   });
 });
