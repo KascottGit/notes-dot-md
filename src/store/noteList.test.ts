@@ -4,8 +4,10 @@ import {
   countByCategory,
   filterNotes,
   loadSort,
+  loadTypeFilter,
   matchesText,
   saveSort,
+  saveTypeFilter,
   searchResults,
   sortCategories,
   sortNotes,
@@ -33,6 +35,15 @@ const notes = [
 ];
 const titles = (list: Note[]) => list.map((n) => n.title);
 
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  };
+}
+
 describe('filterNotes', () => {
   it('shows everything under All notes', () => {
     expect(filterNotes(notes, null, '')).toHaveLength(3);
@@ -46,6 +57,39 @@ describe('filterNotes', () => {
     expect(titles(filterNotes(notes, null, 'cafe'))).toEqual(['Café list']);
     expect(titles(filterNotes(notes, null, 'PLAN week'))).toEqual(['Week 10 plan', 'Week 9 plan']);
     expect(filterNotes(notes, 'inbox', 'plan')).toEqual([]);
+  });
+});
+
+describe('filterNotes by type', () => {
+  const typed = (n: Note, type: string): Note => ({ ...n, appProperties: { type } });
+  const mixed = [typed(notes[0]!, 'board'), notes[1]!, typed(notes[2]!, 'story')];
+
+  it('shows only the chosen kind, or all', () => {
+    expect(titles(filterNotes(mixed, null, '', 'board'))).toEqual(['Week 10 plan']);
+    expect(titles(filterNotes(mixed, null, '', 'story'))).toEqual(['Week 9 plan']);
+    expect(titles(filterNotes(mixed, null, '', 'note'))).toEqual(['Café list']);
+    expect(filterNotes(mixed, null, '', 'all')).toHaveLength(3);
+  });
+
+  it('combines with the category and the search', () => {
+    expect(titles(filterNotes(mixed, 'school', 'plan', 'story'))).toEqual(['Week 9 plan']);
+    expect(filterNotes(mixed, 'inbox', '', 'board')).toEqual([]);
+    expect(filterNotes(mixed, null, 'cafe', 'board')).toEqual([]);
+  });
+
+  it('also narrows search results found in the text', () => {
+    const found = searchResults(mixed, null, 'plan', ['Café list'], 'title', 'note');
+    expect(titles(found.titles)).toEqual([]);
+    expect(titles(found.text)).toEqual(['Café list']);
+    const boards = searchResults(
+      mixed,
+      null,
+      'zzz',
+      ['Café list', 'Week 10 plan'],
+      'title',
+      'board',
+    );
+    expect(titles(boards.text)).toEqual(['Week 10 plan']);
   });
 });
 
@@ -120,15 +164,6 @@ describe('categories', () => {
 });
 
 describe('sort preference', () => {
-  function memoryStorage() {
-    const data = new Map<string, string>();
-    return {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-      removeItem: (k: string) => void data.delete(k),
-    };
-  }
-
   it('survives a reload', () => {
     const storage = memoryStorage();
     expect(loadSort(storage)).toBe('modified');
@@ -140,6 +175,21 @@ describe('sort preference', () => {
     const storage = memoryStorage();
     storage.setItem('mdnotes.sort', 'bogus');
     expect(loadSort(storage)).toBe('modified');
+  });
+});
+
+describe('loadTypeFilter / saveTypeFilter', () => {
+  it('defaults to all and remembers the choice', () => {
+    const storage = memoryStorage();
+    expect(loadTypeFilter(storage)).toBe('all');
+    saveTypeFilter('board', storage);
+    expect(loadTypeFilter(storage)).toBe('board');
+  });
+
+  it('ignores unknown stored values', () => {
+    const storage = memoryStorage();
+    storage.setItem('mdnotes.type', 'bogus');
+    expect(loadTypeFilter(storage)).toBe('all');
   });
 });
 

@@ -106,6 +106,7 @@ try {
           await page
             .getByRole('button', named)
             .or(page.getByRole('menuitem', named))
+            .or(page.getByRole('menuitemradio', named))
             .first()
             .click({ timeout: 5000 });
         }

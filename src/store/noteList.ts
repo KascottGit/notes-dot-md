@@ -2,7 +2,7 @@
  * What the note list shows: filtering by category and title, sorting, counts.
  * Pure functions, no UI.
  */
-import { isPinned, type Category, type Note } from '../drive/notes';
+import { isPinned, noteKind, type Category, type Note, type NoteKind } from '../drive/notes';
 import { safeLocalStorage, type StorageLike } from './storage';
 
 export type SortOrder = 'modified' | 'created' | 'title';
@@ -14,6 +14,13 @@ export const SORT_LABELS: Record<SortOrder, string> = {
 };
 
 const SORT_KEY = 'mdnotes.sort';
+
+/** Which kinds the list shows: all, or only notes, boards or stories. */
+export type TypeFilter = 'all' | NoteKind;
+
+export const TYPE_FILTERS: readonly TypeFilter[] = ['all', 'note', 'board', 'story'];
+
+const TYPE_KEY = 'mdnotes.type';
 
 /** Lowercase and without accents, so "cafe" finds "Café". */
 function fold(text: string): string {
@@ -30,16 +37,23 @@ export function matchesText(text: string, query: string): boolean {
   return words(query).every((w) => folded.includes(w));
 }
 
-/** Notes in a category (null = all notes) whose title contains `query`. */
-export function filterNotes(notes: Note[], folderId: string | null, query: string): Note[] {
-  return notes.filter((note) => {
-    if (folderId && note.folderId !== folderId) return false;
-    return matchesText(note.title, query);
-  });
+function inScope(note: Note, folderId: string | null, kind: TypeFilter): boolean {
+  if (folderId && note.folderId !== folderId) return false;
+  return kind === 'all' || noteKind(note) === kind;
+}
+
+/** Notes in a category (null = all notes) of a kind whose title contains `query`. */
+export function filterNotes(
+  notes: Note[],
+  folderId: string | null,
+  query: string,
+  kind: TypeFilter = 'all',
+): Note[] {
+  return notes.filter((note) => inScope(note, folderId, kind) && matchesText(note.title, query));
 }
 
 /**
- * Search results in a category: notes whose title matches, then notes found
+ * Search results in a category (and of a kind): notes whose title matches, then notes found
  * only in their text (ids from the full-text search). Both sorted.
  */
 export function searchResults(
@@ -48,12 +62,13 @@ export function searchResults(
   query: string,
   textMatches: readonly string[],
   order: SortOrder,
+  kind: TypeFilter = 'all',
 ): { titles: Note[]; text: Note[] } {
-  const titles = filterNotes(notes, folderId, query);
+  const titles = filterNotes(notes, folderId, query, kind);
   const byTitle = new Set(titles.map((n) => n.id));
   const inText = new Set(textMatches);
   const text = notes.filter(
-    (n) => (!folderId || n.folderId === folderId) && inText.has(n.id) && !byTitle.has(n.id),
+    (n) => inScope(n, folderId, kind) && inText.has(n.id) && !byTitle.has(n.id),
   );
   return { titles: sortNotes(titles, order), text: sortNotes(text, order) };
 }
@@ -109,6 +124,26 @@ export function loadSort(storage: StorageLike | null = safeLocalStorage()): Sort
 export function saveSort(order: SortOrder, storage: StorageLike | null = safeLocalStorage()): void {
   try {
     storage?.setItem(SORT_KEY, order);
+  } catch {
+    // Only a preference.
+  }
+}
+
+export function loadTypeFilter(storage: StorageLike | null = safeLocalStorage()): TypeFilter {
+  try {
+    const value = storage?.getItem(TYPE_KEY);
+    return TYPE_FILTERS.find((t) => t === value) ?? 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+export function saveTypeFilter(
+  kind: TypeFilter,
+  storage: StorageLike | null = safeLocalStorage(),
+): void {
+  try {
+    storage?.setItem(TYPE_KEY, kind);
   } catch {
     // Only a preference.
   }

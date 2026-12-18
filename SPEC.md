@@ -83,5 +83,4 @@ Open work, roughly in priority order. When an item is done, describe it in the s
   - Attachments → markdown links (Trello's own files need a Trello login to open). Comments, members, covers and stickers are left out.
 - [ ] **Due soon view**: a view that collects dated cards (and open tasks with dates) from all boards, soonest first, with overdue ones on top.
 - [ ] **Image captions**: a short caption under each image on a card's image board, stored as the image's alt text (`![caption](…)`).
-- [ ] **Filter the note list by type** (later, owner's idea 2026-12-18): a choice in the list's menu to show only notes, boards or stories.
 - [ ] **More table editing:** drag rows and columns to reorder them, sort by a column, and keep the pipes aligned in the text.

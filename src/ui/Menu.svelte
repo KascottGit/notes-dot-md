@@ -2,10 +2,16 @@
   A small menu that opens under a button (the format bar's heading menu, the
   New button, the note's outline). The parent places it (it needs a
   positioned ancestor) and shows it while open. Closes on a tap outside or
-  Escape. Long lists scroll; ↑ / ↓ move between the items.
+  Escape. Long lists scroll; ↑ / ↓ move between the items. Items may come in
+  groups under a small heading (`group`), and show a check when `checked`
+  (the list's Sort and Show choices).
 -->
-<script lang="ts" generics="Item extends { id: string; label: string }">
+<script
+  lang="ts"
+  generics="Item extends { id: string; label: string; group?: string; checked?: boolean }"
+>
   import { onMount, type Snippet } from 'svelte';
+  import Icon from './Icon.svelte';
 
   interface Props {
     items: Item[];
@@ -73,7 +79,8 @@
   /** Where the focus was, for Escape to put it back (the editor, after Ctrl+Shift+O). */
   const before = document.activeElement;
 
-  const buttons = () => Array.from(panel?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+  const buttons = () =>
+    Array.from(panel?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? []);
 
   onMount(() => {
     fit();
@@ -136,11 +143,16 @@
   style:left={left === undefined ? undefined : `${left}px`}
   style:right={left === undefined ? '0' : undefined}
 >
-  {#each items as it (it.id)}
+  {#each items as it, i (it.id)}
+    {#if it.group && it.group !== items[i - 1]?.group}
+      <div class="group" role="presentation">{it.group}</div>
+    {/if}
     <button
-      role="menuitem"
+      role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={it.checked}
       class="item"
       class:current={it.id === current}
+      class:checked={it.checked}
       aria-current={it.id === current ? 'location' : undefined}
       onmousedown={cancel}
       onpointerdown={cancel}
@@ -150,6 +162,7 @@
       }}
     >
       {#if item}{@render item(it)}{:else}{it.label}{/if}
+      {#if it.checked}<Icon name="check" size={18} />{/if}
     </button>
   {/each}
 </div>
@@ -207,7 +220,21 @@
     }
   }
 
-  .item.current {
+  .item.current,
+  .item.checked {
     color: var(--accent);
+  }
+
+  .group {
+    padding: 8px 12px 2px;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .group:not(:first-child) {
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
   }
 </style>

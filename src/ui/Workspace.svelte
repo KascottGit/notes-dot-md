@@ -52,10 +52,13 @@
   import { createEditor, type Editor } from '../editor/setup';
   import {
     loadSort,
+    loadTypeFilter,
     matchesText,
     saveSort,
+    saveTypeFilter,
     sortCategories,
     type SortOrder,
+    type TypeFilter,
   } from '../store/noteList';
   import { NoteSession, type ConflictChoice, type SessionState } from '../store/noteSession';
   import { clearStash, readStash, saveStash, type Stash } from '../store/stash';
@@ -99,6 +102,7 @@
   /** Category filter; null = All notes. */
   let selectedCategory = $state<string | null>(null);
   let sort = $state<SortOrder>(loadSort());
+  let typeFilter = $state<TypeFilter>(loadTypeFilter());
   let lastListLoad = 0;
   /** The new-category dialog is open. */
   let creatingCategory = $state(false);
@@ -1067,6 +1071,11 @@
     saveSort(order);
   }
 
+  function selectTypeFilter(kind: TypeFilter) {
+    typeFilter = kind;
+    saveTypeFilter(kind);
+  }
+
   function onVisibilityChange() {
     if (document.visibilityState !== 'hidden') return;
     writeListCache(); // Not waiting for the timer: the tab may not come back.
@@ -1109,6 +1118,7 @@
       {selectedCategory}
       selectedNoteId={opening?.id ?? sessionState?.note.id ?? null}
       {sort}
+      {typeFilter}
       query={noteSearch.query}
       textMatches={noteSearch.textMatches}
       searching={noteSearch.searching}
@@ -1119,6 +1129,7 @@
       onNew={(kind) => newNote(kind)}
       onSelectCategory={(id) => (selectedCategory = id)}
       onSort={selectSort}
+      onTypeFilter={selectTypeFilter}
       onQuery={noteSearch.search}
       onNewCategory={() => (creatingCategory = true)}
       onRenameCategory={categoryActions.rename}

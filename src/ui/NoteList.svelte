@@ -1,4 +1,4 @@
-<!-- The note list: search, category filter, sort, and the notes themselves. -->
+<!-- The note list: search, category filter, sort and type filter, and the notes themselves. -->
 <script lang="ts">
   import {
     isPinned,
@@ -16,7 +16,9 @@
     SORT_LABELS,
     sortNotes,
     splitPinned,
+    TYPE_FILTERS,
     type SortOrder,
+    type TypeFilter,
   } from '../store/noteList';
   import Chip from './Chip.svelte';
   import ChipRow from './ChipRow.svelte';
@@ -35,6 +37,8 @@
     selectedCategory: string | null;
     selectedNoteId: string | null;
     sort: SortOrder;
+    /** Only notes, boards or stories, or all. */
+    typeFilter: TypeFilter;
     query: string;
     /** Ids of notes whose text matches the query (full-text search). */
     textMatches: string[];
@@ -48,6 +52,7 @@
     onNew: (kind: NoteKind) => void;
     onSelectCategory: (id: string | null) => void;
     onSort: (sort: SortOrder) => void;
+    onTypeFilter: (kind: TypeFilter) => void;
     onQuery: (query: string) => void;
     onNewCategory: () => void;
     /** Rename a category. Resolves when done (the name shows the final value). */
@@ -66,6 +71,7 @@
     selectedCategory,
     selectedNoteId,
     sort,
+    typeFilter,
     query,
     textMatches,
     searching,
@@ -76,6 +82,7 @@
     onNew,
     onSelectCategory,
     onSort,
+    onTypeFilter,
     onQuery,
     onNewCategory,
     onRenameCategory,
@@ -86,10 +93,12 @@
   }: Props = $props();
 
   const counts = $derived(countByCategory(notes));
-  const shown = $derived(sortNotes(filterNotes(notes, selectedCategory, query), sort));
+  const shown = $derived(sortNotes(filterNotes(notes, selectedCategory, query, typeFilter), sort));
   const groups = $derived(splitPinned(shown));
   const searchingNow = $derived(query.trim() !== '');
-  const found = $derived(searchResults(notes, selectedCategory, query, textMatches, sort));
+  const found = $derived(
+    searchResults(notes, selectedCategory, query, textMatches, sort, typeFilter),
+  );
   const current = $derived(categories.find((c) => c.id === selectedCategory) ?? null);
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? '';
 
@@ -100,6 +109,49 @@
   const NEW_ITEMS = (['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] }));
   let newOpen = $state(false);
   let newButton = $state<HTMLButtonElement>();
+
+  // ---------------------------------------------------------- Sort and show
+
+  const PLURAL: Record<TypeFilter, string> = {
+    all: 'All',
+    note: 'Notes',
+    board: 'Boards',
+    story: 'Stories',
+  };
+
+  type ViewItem = {
+    id: string;
+    label: string;
+    group: string;
+    checked: boolean;
+    icon?: (typeof NOTE_KINDS)[NoteKind]['icon'];
+    run: () => void;
+  };
+
+  /** The list's menu: how it is sorted, and which kinds it shows. */
+  const viewItems = $derived<ViewItem[]>([
+    ...(Object.entries(SORT_LABELS) as [SortOrder, string][]).map(([id, label]) => ({
+      id: `sort:${id}`,
+      label,
+      group: 'Sort',
+      checked: sort === id,
+      run: () => onSort(id),
+    })),
+    ...TYPE_FILTERS.map((kind) => ({
+      id: `type:${kind}`,
+      label: PLURAL[kind],
+      group: 'Show',
+      checked: typeFilter === kind,
+      icon: kind === 'all' ? undefined : NOTE_KINDS[kind].icon,
+      run: () => onTypeFilter(kind),
+    })),
+  ]);
+  const viewLabel = $derived(
+    `Sort: ${SORT_LABELS[sort]}` +
+      (typeFilter === 'all' ? '' : `. Showing ${PLURAL[typeFilter].toLowerCase()} only`),
+  );
+  let viewOpen = $state(false);
+  let viewButton = $state<HTMLSpanElement>();
 
   // ---------------------------------------------------------- Drag onto a category
 
@@ -418,19 +470,34 @@
         onclick={() => onDeleteCategory(current)}
       />
     {/if}
-    <!-- An icon button so the category name keeps the room; the native menu opens on tap. -->
-    <label class="sort" title={`Sort: ${SORT_LABELS[sort]}`}>
-      <Icon name="sort" />
-      <select
-        aria-label={`Sort notes (now: ${SORT_LABELS[sort]})`}
-        value={sort}
-        onchange={(e) => onSort(e.currentTarget.value as SortOrder)}
-      >
-        {#each Object.entries(SORT_LABELS) as [value, label] (value)}
-          <option {value}>{label}</option>
-        {/each}
-      </select>
-    </label>
+    <!-- An icon button so the category name keeps the room. While a type
+         filter is on it shows that type's icon in the accent colour. -->
+    <span class="view" class:filtered={typeFilter !== 'all'} bind:this={viewButton}>
+      <IconButton
+        icon={typeFilter === 'all' ? 'sort' : NOTE_KINDS[typeFilter].icon}
+        label={`Sort and show (${viewLabel})`}
+        title={viewLabel}
+        onclick={() => (viewOpen = !viewOpen)}
+      />
+      {#if viewOpen}
+        <Menu
+          items={viewItems}
+          label="Sort and show"
+          anchor={viewButton}
+          onSelect={(item) => item.run()}
+          onClose={() => (viewOpen = false)}
+        >
+          {#snippet item(it)}
+            <span class="new-item">
+              {#if it.group === 'Show'}
+                {#if it.icon}<Icon name={it.icon} />{:else}<span class="no-icon"></span>{/if}
+              {/if}
+              {it.label}
+            </span>
+          {/snippet}
+        </Menu>
+      {/if}
+    </span>
   </div>
 
   {#if error}
@@ -474,6 +541,11 @@
       {:else if !found.titles.length && !found.text.length}
         <p class="message">No notes match your search.</p>
       {/if}
+    </div>
+  {:else if shown.length === 0 && typeFilter !== 'all'}
+    <div class="filtered-empty">
+      <p class="message">No {PLURAL[typeFilter].toLowerCase()} here.</p>
+      <button class="show-all" onclick={() => onTypeFilter('all')}>Show all</button>
     </div>
   {:else if shown.length === 0}
     <p class="message">No notes here yet. Create one to get started.</p>
@@ -581,33 +653,38 @@
     min-width: 0;
   }
 
-  /* Same look as IconButton; the transparent select on top takes the taps. */
-  .sort {
+  .view {
     position: relative;
-    display: inline-flex;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
-    color: var(--text-muted);
-    cursor: pointer;
   }
 
-  .sort:hover {
+  .view.filtered :global(.icon-button) {
+    color: var(--accent);
+  }
+
+  .no-icon {
+    width: 20px;
+  }
+
+  .filtered-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+
+  .show-all {
+    min-height: 44px;
+    margin: 0 16px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
     background: var(--bg-muted);
     color: var(--text);
-  }
-
-  .sort select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    font-size: 16px;
-    opacity: 0;
+    font: inherit;
     cursor: pointer;
+    transition: background-color 120ms ease;
   }
 
   .notes {
