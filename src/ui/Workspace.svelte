@@ -742,6 +742,8 @@
   }
 
   function toggleBoard() {
+    // An Undo from the board or story view can't tell what changed in the text meanwhile.
+    if (toast?.action) toast = null;
     layoutAsText = !layoutAsText;
     syncBoard();
   }

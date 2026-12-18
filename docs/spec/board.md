@@ -55,7 +55,7 @@ A board file opens in its own view, not the note editor, with the rules below. T
 - **Archive**: when the Archive column has cards, an "Archive (n)" button after "Add column" opens a dialog listing them (title and first line, oldest first). Each has a restore `IconButton` that moves the card's lines to the end of the board's first column, with an Undo toast inside the dialog. A card can also be deleted for good: the trash `IconButton` on hover with a mouse, or swipe left on touch screens (`SwipeItem`). Its lines leave the file and its card images go to the Drive trash, with Undo (the lines and images come back).
 
 **No headings that split a card.** A `#` or `##` line inside a card body would start a new column or card, so the card editor never creates one:
-- Typing `# ` or `## ` at the start of a line turns into `### `. Pasted text has its headings moved down two levels (`#` → `###`, `##` → `####`, capped at `######`). Lines inside fenced code blocks are left alone, because they are not headings.
+- Typing `# ` or `## ` at the start of a line turns into `### `, and so does a line that is just `##` (a tile with no title in a story). Pasted text has its headings moved down two levels (`#` → `###`, `##` → `####`, capped at `######`). Lines inside fenced code blocks are left alone, because they are not headings.
 - The heading buttons in the card's format bar offer levels 3–6 only.
 - A newline typed or pasted into the title field ends the edit instead of entering the title.
 - This is the one place where the app changes text as it is entered. Rendering still never changes the text (golden rule 1).

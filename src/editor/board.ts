@@ -442,11 +442,13 @@ export function headingFixes(
   lines.forEach((line, i) => {
     if (inCode[i]) return;
     const m = BOARD_HEADING.exec(line.text);
-    if (!m) return;
-    const hashes = m[1]!.length;
-    // Right after the existing hashes (the match ends with the space after them).
+    // A bare `##` is a tile with no title in a story (and an empty heading anywhere).
+    const bare = !m && UNTITLED_TILE.test(line.text);
+    if (!m && !bare) return;
+    const hashes = m ? m[1]!.length : 2;
+    // Right after the existing hashes (a match ends with the space after them).
     fixes.push({
-      from: line.from + m[0].length - 1,
+      from: m ? line.from + m[0].length - 1 : line.from + line.text.indexOf('##') + 2,
       insert: '#'.repeat(mode === 'pasted' ? 2 : 3 - hashes),
     });
   });

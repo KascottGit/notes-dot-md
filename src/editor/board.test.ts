@@ -183,6 +183,13 @@ describe('headingFixes', () => {
     expect(apply('text\n## Title\n  # x', 'typed')).toBe('text\n### Title\n  ### x');
   });
 
+  it('turns a bare ## line (a story tile with no title) into ###', () => {
+    expect(apply('line1\n##\nline3', 'typed')).toBe('line1\n###\nline3');
+    expect(apply(' ## ', 'typed')).toBe(' ### ');
+    expect(apply('##', 'pasted')).toBe('####');
+    expect(headingFixes('#\n###\n```\n##\n```', 'typed')).toEqual([]);
+  });
+
   it('moves pasted headings down two levels', () => {
     expect(apply('# A\n## B\n### C', 'pasted')).toBe('### A\n#### B\n### C');
   });
