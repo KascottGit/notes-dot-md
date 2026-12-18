@@ -1,4 +1,8 @@
-<!-- A short message at the bottom of the screen, with an optional action like Undo. -->
+<!--
+  A short message at the bottom of the screen, with an optional action like Undo.
+  Its height (52px) is also in NoteList.svelte, whose phone New button moves up
+  above it.
+-->
 <script lang="ts">
   interface Props {
     message: string;
