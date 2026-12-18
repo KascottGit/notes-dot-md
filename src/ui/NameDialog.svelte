@@ -1,21 +1,39 @@
-<!-- A small dialog that asks for a name, e.g. for a new or renamed category. -->
+<!--
+  A small dialog that asks for a name, e.g. for a new category. With
+  `choices`, a row of chips under the name picks one of them (the first to
+  start with), e.g. what a Word file is imported as.
+-->
 <script lang="ts">
+  import Chip from './Chip.svelte';
+  import ChipRow from './ChipRow.svelte';
+
   interface Props {
     open: boolean;
     title: string;
     label: string;
     initial?: string;
     confirmLabel: string;
-    /** Resolves to an error message to show, or null when done. */
-    onSubmit: (name: string) => Promise<string | null>;
+    choices?: { id: string; label: string }[];
+    /** Resolves to an error message to show, or null when done. `choice`: the picked choice's id. */
+    onSubmit: (name: string, choice: string) => Promise<string | null>;
     onClose: () => void;
   }
 
-  let { open, title, label, initial = '', confirmLabel, onSubmit, onClose }: Props = $props();
+  let {
+    open,
+    title,
+    label,
+    initial = '',
+    confirmLabel,
+    choices = [],
+    onSubmit,
+    onClose,
+  }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
   let value = $state('');
+  let choice = $state('');
   let error = $state<string | null>(null);
   let busy = $state(false);
 
@@ -23,6 +41,7 @@
     if (!dialog) return;
     if (open && !dialog.open) {
       value = initial;
+      choice = choices[0]?.id ?? '';
       error = null;
       dialog.showModal();
       input?.select();
@@ -34,7 +53,7 @@
     event.preventDefault();
     busy = true;
     try {
-      error = await onSubmit(value);
+      error = await onSubmit(value, choice);
       if (!error) onClose();
     } finally {
       busy = false;
@@ -42,13 +61,32 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={onClose} aria-labelledby="name-dialog-title">
+<dialog
+  bind:this={dialog}
+  onclose={onClose}
+  oncancel={(e) => busy && e.preventDefault()}
+  aria-labelledby="name-dialog-title"
+>
   <form onsubmit={submit}>
     <h2 id="name-dialog-title">{title}</h2>
     <label>
       <span>{label}</span>
       <input bind:this={input} bind:value disabled={busy} autocomplete="off" />
     </label>
+    {#if choices.length}
+      <div class="choices">
+        <ChipRow label="Type">
+          {#each choices as c (c.id)}
+            <Chip
+              label={c.label}
+              active={choice === c.id}
+              disabled={busy}
+              onclick={() => (choice = c.id)}
+            />
+          {/each}
+        </ChipRow>
+      </div>
+    {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="actions">
       <button type="button" class="secondary" disabled={busy} onclick={onClose}>Cancel</button>
@@ -96,6 +134,15 @@
     color: var(--text);
     font: inherit;
     font-size: 16px;
+  }
+
+  /* The chips line up with the input (the row has its own side padding). */
+  .choices {
+    margin: 12px -8px 0;
+  }
+
+  .choices :global(.chips) {
+    padding-bottom: 0;
   }
 
   .error {

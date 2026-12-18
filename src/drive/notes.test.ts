@@ -4,6 +4,7 @@ import {
   APP_PROPERTIES,
   attachmentsFolder,
   copyNoteImages,
+  createNoteWithImages,
   noteImages,
   createFolder,
   createNote,
@@ -597,5 +598,70 @@ describe('a note’s images', () => {
     expect(copy).toMatchObject({ name: 'mine.png', parents: [folder], mimeType: 'image/png' });
     expect(copy.appProperties).toEqual({ ...APP_PROPERTIES, note: 'copy-id' });
     expect(copy.id).not.toBe(mine);
+  });
+});
+
+describe('createNoteWithImages', () => {
+  const text = (ids: (string | null)[]) =>
+    ['# Trip', ...ids.map((id, i) => (id ? `![${i}](${id})` : `(left out ${i})`))].join('\n\n');
+
+  it('creates the note, uploads its images as its own, then saves once with them', async () => {
+    const { drive, rootId, defaultId, files } = await withFolders();
+    const folder = await attachmentsFolder(drive, rootId);
+    const upload = (owner: string) =>
+      uploadImage(drive, folder, 'a.png', new Blob(['x'], { type: 'image/png' }), owner);
+    const {
+      note,
+      text: saved,
+      leftOut,
+    } = await createNoteWithImages(drive, defaultId, 'Trip', text, [upload, upload]);
+    expect(leftOut).toBe(0);
+    expect(await readNote(drive, note.id)).toBe(saved);
+    const images = [...files.values()].filter((f) => f.appProperties?.['note'] === note.id);
+    expect(images).toHaveLength(2);
+    expect(saved).toBe(`# Trip\n\n![0](${images[0]!.id})\n\n![1](${images[1]!.id})`);
+    expect(note).toMatchObject({ title: 'Trip', folderId: defaultId });
+    expect(notePreview(note)).toBe('');
+  });
+
+  it('keeps the note when an image fails to upload, and counts it as left out', async () => {
+    const { drive, rootId, defaultId } = await withFolders();
+    const folder = await attachmentsFolder(drive, rootId);
+    const ok = (owner: string) =>
+      uploadImage(drive, folder, 'a.png', new Blob(['x'], { type: 'image/png' }), owner);
+    const fails = () => Promise.reject(new Error('Unsupported image'));
+    const result = await createNoteWithImages(drive, defaultId, 'Trip', text, [fails, ok]);
+    expect(result.leftOut).toBe(1);
+    expect(await readNote(drive, result.note.id)).toMatch(/^# Trip\n\n\(left out 0\)\n\n!\[1\]/);
+  });
+
+  it('keeps the note as created when every image fails', async () => {
+    const { drive, defaultId } = await withFolders();
+    const fails = () => Promise.reject(new Error('offline'));
+    const result = await createNoteWithImages(drive, defaultId, 'Trip', text, [fails]);
+    expect(result).toMatchObject({ leftOut: 1, text: '# Trip\n\n(left out 0)' });
+    expect(await readNote(drive, result.note.id)).toBe('# Trip\n\n(left out 0)');
+  });
+
+  it('keeps the note without images when the save with them fails', async () => {
+    const fake = await withFolders();
+    const folder = await attachmentsFolder(fake.drive, fake.rootId);
+    const upload = async (owner: string) => {
+      const id = await uploadImage(fake.drive, folder, 'a.png', new Blob(['x']), owner);
+      fake.setOffline(true);
+      return id;
+    };
+    const result = await createNoteWithImages(fake.drive, fake.defaultId, 'Trip', text, [upload]);
+    fake.setOffline(false);
+    expect(result).toMatchObject({ leftOut: 1, text: '# Trip\n\n(left out 0)' });
+    expect(await readNote(fake.drive, result.note.id)).toBe('# Trip\n\n(left out 0)');
+  });
+
+  it('sets the type and preview line of a board', async () => {
+    const { drive, defaultId } = await withFolders();
+    const board = () => '<!-- notes.md:board -->\n\n# Todo\n\n## Pack\n';
+    const { note } = await createNoteWithImages(drive, defaultId, 'Trip', board, []);
+    expect(isBoardNote(note)).toBe(true);
+    expect(notePreview(note)).toBe('Todo 1');
   });
 });

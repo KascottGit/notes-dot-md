@@ -42,7 +42,7 @@ Read the one file your task is about, not all of them. `grep -n '^#' docs/spec/*
 
 ## Milestones
 
-Built in this order. Each milestone ends with a working deployed app and its acceptance criteria checked. After M9, work continued from the To do list below. Next is the To do item marked **(next)**, Word import and export; then M10, then the To do list again; M11 comes later.
+Built in this order. Each milestone ends with a working deployed app and its acceptance criteria checked. After M9, work continued from the To do list below. Next is M10, then the To do list again; M11 comes later.
 
 - [x] **M0 Project setup:** Vite + Svelte + TypeScript, ESLint and Prettier, GitHub Actions deploy to GitHub Pages under /notes-dot-md/. *Done when* an empty app shell is live at the Pages URL.
 - [x] **M1 Sign-in:** redirect sign-in, sign in and sign out, token renewal. *Done when* sign-in works on desktop and mobile, and a save made more than an hour after sign-in still succeeds.
@@ -54,7 +54,7 @@ Built in this order. Each milestone ends with a working deployed app and its acc
 - [x] **M7 Export and GFM rendering:** export button; rendered tables and images, reference links, escapes and entities (copy stays native, no button). *Done when* the exported file opens unchanged in another editor, and tables and images render in the editor while their text stays plain markdown.
 - [x] **M8 Polish:** responsive layout and dark mode pass, favicon. No PWA. *Done when* the app looks and works right in Safari on iPhone and in Chromium and Firefox on Linux, at every width.
 - [x] **M9 Task board:** board view for files starting with `<!-- notes.md:board -->`. *Done when* cards can be edited, renamed, added, deleted (to Archive) and dragged between columns on desktop and phone, and every change shows up as the expected lines in the text view.
-- [ ] **M10 Claude access (after the (next) To do item):** the notes.md connector, in the four steps under "The notes.md connector" in [`docs/spec/claude.md`](docs/spec/claude.md). *Done when* Claude can read and edit notes and boards from the Claude app on the iPhone, with every write keeping the file id, never overwriting an edit made elsewhere, and changing only its own lines.
+- [ ] **M10 Claude access (next):** the notes.md connector, in the four steps under "The notes.md connector" in [`docs/spec/claude.md`](docs/spec/claude.md). *Done when* Claude can read and edit notes and boards from the Claude app on the iPhone, with every write keeping the file id, never overwriting an edit made elsewhere, and changing only its own lines.
 - [ ] **Later — M11 Sharing:** steps 1–3 in [`docs/spec/later.md`](docs/spec/later.md).
 
 ## Out of scope and open questions
@@ -68,13 +68,6 @@ Open questions:
 ## To do
 
 Open work, roughly in priority order. When an item is done, describe it in the section it belongs to (`docs/spec/`) and remove it here.
-
-- [ ] **Word import and export (next)**: bring a `.docx` file in as a note, board or story (export is done). Conversion runs in the browser (no backend), with its libraries loaded only when used, so the app's start stays as fast. Task file: `docs/tasks/word-import-export.md`, step 2.
-  - **Import:** "Import Word file…" in the New button's menu opens a picker for `.docx` (on iPhone, the Files app). Then a dialog (`NameDialog` with a chip row) asks for the title (the file name without `.docx`, editable, ` (2)` on clashes) and the type: **Note** (default), **Board** or **Story**. Import creates it in the selected category (General under "All notes"), sets its type property and preview line as for any new document, and opens it. A toast says "Importing…", then "Imported" with Undo, which moves the note and its images to the Drive trash. Once "Import from the device" exists, a `.docx` picked or dropped there opens the same dialog.
-  - **What converts:** headings 1–6 → `#` to `######`; bold, italic, strikethrough, inline code, links; bulleted and numbered lists, nested, and Word checkboxes → `- [ ]` / `- [x]`; tables → GFM tables (first row as the header, merged cells split, line breaks inside a cell as spaces); images → uploaded to `Notes/.attachments/` and scaled down like pasted images, each on a line of its own (an image that fails to upload, or of a type the app can't show, is left out, the note is kept, and the toast says how many were left out); tracked changes as accepted; footnotes → numbered paragraphs after a `---` at the end. Comments, headers and footers, page breaks, fonts, colors and alignment are left out. A file that can't be read (password-protected, old `.doc`) gives an error and creates nothing. Files over 20 MB are refused.
-  - **As a board:** the marker line goes on top; Heading 1 → columns, Heading 2 → cards, deeper headings stay inside cards. Text before the first Heading 1 stays as the board's top text; Heading 2s before any Heading 1 get a `# Todo` column put in front of them. A document with no Heading 2 becomes one column per Heading 1 with its text as column text.
-  - **As a story:** the story marker on top; Heading 1 → chapters, Heading 2 → tiles; text before the first heading is the intro.
-  - **Export:** done, see "Export as Word" in [`docs/spec/notes.md`](docs/spec/notes.md).
 
 - [ ] **Import from the device**: bring markdown files from the phone or computer into the app.
   - **How:** the New menu gets "Import files…" (a file picker for `.md`, `.markdown` and `.txt`, several at once; on iPhone it opens the Files app, iCloud included) and, where the browser can pick folders (desktop Chromium, Firefox, Safari; not iPhone), "Import folder…". Dropping such files on the note list does the same.

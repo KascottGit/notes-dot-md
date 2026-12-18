@@ -50,6 +50,8 @@
     error: string | null;
     onOpen: (note: Note) => void;
     onNew: (kind: NoteKind) => void;
+    /** "Import Word file…" in the New menu. */
+    onImportWord: () => void;
     onSelectCategory: (id: string | null) => void;
     onSort: (sort: SortOrder) => void;
     onTypeFilter: (kind: TypeFilter) => void;
@@ -80,6 +82,7 @@
     error,
     onOpen,
     onNew,
+    onImportWord,
     onSelectCategory,
     onSort,
     onTypeFilter,
@@ -106,7 +109,10 @@
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
   /** What the New button can make. */
-  const NEW_ITEMS = (['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] }));
+  const NEW_ITEMS = [
+    ...(['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] })),
+    { id: 'word', label: 'Import Word file…', icon: 'fileWord' } as const,
+  ];
   let newOpen = $state(false);
   let newButton = $state<HTMLButtonElement>();
 
@@ -414,7 +420,7 @@
           items={NEW_ITEMS}
           label="New"
           anchor={newButton}
-          onSelect={(item) => onNew(item.id)}
+          onSelect={(item) => (item.id === 'word' ? onImportWord() : onNew(item.id))}
           onClose={() => (newOpen = false)}
         >
           {#snippet item(it)}

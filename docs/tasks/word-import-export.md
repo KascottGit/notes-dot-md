@@ -1,6 +1,6 @@
 # Word import and export
 
-<!-- Approved by the owner 2026-12-18. The To do item "Word import and export" in SPEC.md. Approve, then build in a fresh session (Opus: import creates notes and touches Workspace's creating). -->
+<!-- Done: both steps built 2026-12-18; the behaviour is in docs/spec/notes.md ("Export and copy", "Import a Word file"). Approved by the owner 2026-12-18. The To do item "Word import and export" in SPEC.md. Approve, then build in a fresh session (Opus: import creates notes and touches Workspace's creating). -->
 
 **Goal:** the owner picks a `.docx` (on iPhone from the Files app) and gets it as a note, board or story in the selected category, images included; and any note, board or story can be downloaded as a `.docx` for sharing and printing.
 

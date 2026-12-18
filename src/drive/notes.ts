@@ -821,3 +821,50 @@ export async function setTrashed(drive: DriveClient, id: string, trashed: boolea
     body: JSON.stringify({ trashed }),
   });
 }
+
+/**
+ * A new note made with its images (SPEC "Word import and export"): created
+ * with the text without them, then each image uploaded with the new note as
+ * its owner, then saved once with them in. An image that fails to upload is
+ * left out and the note is kept. If that last save fails, the note stays as
+ * it was created and its uploaded images go to the trash.
+ *
+ * `text` gives the text for the images' ids (null where one is left out);
+ * `uploads` upload each image for an owner note id and resolve to its id.
+ */
+export async function createNoteWithImages(
+  drive: DriveClient,
+  folderId: string,
+  title: string,
+  text: (ids: (string | null)[]) => string,
+  uploads: ((owner: string) => Promise<string>)[],
+): Promise<{ note: Note; text: string; leftOut: number }> {
+  const bare = text(uploads.map(() => null));
+  // The type and the preview line, as any save of the text sets them.
+  const preview = documentPreview(bare, title);
+  const note = await createNote(drive, folderId, title, bare, {
+    ...typeProperties(bare),
+    ...(preview ? { preview } : {}),
+  });
+  if (uploads.length === 0) return { note, text: bare, leftOut: 0 };
+  const ids: (string | null)[] = [];
+  for (const upload of uploads) {
+    try {
+      ids.push(await upload(note.id));
+    } catch (err) {
+      console.warn("Couldn't upload an image:", err);
+      ids.push(null);
+    }
+  }
+  const uploaded = ids.filter((id): id is string => id !== null);
+  if (uploaded.length === 0) return { note, text: bare, leftOut: uploads.length };
+  const full = text(ids);
+  try {
+    const saved = await saveNote(drive, note.id, full, propertyChanges(note, full));
+    return { note: { ...saved, folderId }, text: full, leftOut: uploads.length - uploaded.length };
+  } catch (err) {
+    console.warn("Couldn't save the note with its images:", err);
+    await Promise.allSettled(uploaded.map((id) => setTrashed(drive, id, true)));
+    return { note, text: bare, leftOut: uploads.length };
+  }
+}

@@ -1,12 +1,16 @@
 /**
- * Word files (SPEC "Export as Word"). The only module that uses the `docx`
- * library, and it loads it (and the export model) only when asked, so they
- * stay out of the app's first download.
+ * Word files (SPEC "Export as Word", "Word import and export"). The only
+ * module that uses the `docx` and `mammoth` libraries, and it loads them
+ * (and the conversions) only when asked, so they stay out of the app's
+ * first download.
  */
 import type * as Docx from 'docx';
 import type { Block, Run } from '../editor/wordExport';
+import { drive } from '../drive/appDrive';
+import { createNoteWithImages, type Note, type NoteKind } from '../drive/notes';
+import type { WordMarkdown } from '../editor/wordImport';
 import { downloadFile } from './download';
-import { imageUrl } from './images';
+import { driveImageLine, imageUrl, isImageFile, uploadImageFile } from './images';
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /** The text width of the default page (A4, 1 inch margins), in pixels at 96 to the inch. */
@@ -83,6 +87,52 @@ export async function wordFile(text: string, title: string): Promise<Blob> {
   const images = new Map<string, LoadedImage | null>();
   await Promise.all([...ids].map(async (id) => images.set(id, await loadImage(id))));
   return docx.Packer.toBlob(buildDocument(docx, blocks, title, images));
+}
+
+/** Why a picked file can't be imported (too large, not a .docx), checked before it is read; null if it can. */
+export async function wordFileCheck(file: Blob): Promise<string | null> {
+  const { wordFileProblem } = await import('../editor/wordImport');
+  return wordFileProblem(file.size, new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+}
+
+/**
+ * Create a converted Word file as a note, board or story in a category,
+ * with its images (SPEC "Word import and export"). Images that fail to
+ * upload, or that the app can't show, are left out and counted.
+ */
+export async function importWord(
+  doc: WordMarkdown,
+  title: string,
+  kind: NoteKind,
+  folderId: string,
+  imagesFolder: () => Promise<string>,
+): Promise<{ note: Note; text: string; leftOut: number }> {
+  const { asBoard, asStory, fillImages } = await import('../editor/wordImport');
+  const shape = kind === 'board' ? asBoard : kind === 'story' ? asStory : (t: string) => t;
+  const text = (ids: (string | null)[]) =>
+    shape(
+      fillImages(doc.text, (i, alt) => {
+        const id = ids[i];
+        return id ? driveImageLine(id, alt) : null;
+      }),
+    );
+  const uploads = doc.images.map((image) => async (owner: string) => {
+    const blob = new Blob([await image.read()], { type: image.contentType });
+    // EMF, WMF, TIFF and such: the app can't show them.
+    if (!isImageFile(blob)) throw new Error(`Can't show ${image.contentType || 'this image'}`);
+    return uploadImageFile(await imagesFolder(), blob, title, owner);
+  });
+  return createNoteWithImages(drive, folderId, title, text, uploads);
+}
+
+/** A `.docx` file as markdown, with its images to upload. Throws if it can't be read. */
+export async function readWordFile(file: Blob): Promise<WordMarkdown> {
+  const [{ default: mammoth }, { readWordDocument, wordMarkdown }] = await Promise.all([
+    import('mammoth'),
+    import('../editor/wordImport'),
+  ]);
+  const doc = await readWordDocument(mammoth, { arrayBuffer: await file.arrayBuffer() });
+  return wordMarkdown(doc);
 }
 
 /** Download the note's text as `<title>.docx`. */

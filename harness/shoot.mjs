@@ -9,6 +9,8 @@
  * --theme  light, dark (default: both)
  * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
  * --scroll scroll the open note down this many pixels first (e.g. the long scene on phones)
+ * --word   pick this .docx for "Import Word file…" first, which opens the import dialog (the
+ *          clicks then go to it), e.g. --word src/editor/fixtures/sample.docx --click Board --click Import
  *
  * Writes harness/shots/<scene>-<view>-<theme>.png and sheet.png (all of them,
  * smaller). Exits with an error if the page logged one. Uses the installed
@@ -46,6 +48,7 @@ const { values } = parseArgs({
     theme: { type: 'string' },
     click: { type: 'string', multiple: true, default: [] },
     scroll: { type: 'string' },
+    word: { type: 'string' },
   },
 });
 
@@ -102,12 +105,19 @@ try {
           if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
         });
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
+        if (values.word) {
+          await page.locator('input[type=file][accept*=docx]').setInputFiles(values.word);
+          await page.getByRole('dialog').waitFor({ timeout: 5000 });
+        }
         for (const label of values.click) {
           const named = { name: label };
-          await page
+          // An open dialog takes the clicks (the page behind it can't be clicked).
+          const dialog = page.getByRole('dialog');
+          const scope = (await dialog.isVisible()) ? dialog : page;
+          await scope
             .getByRole('button', named)
-            .or(page.getByRole('menuitem', named))
-            .or(page.getByRole('menuitemradio', named))
+            .or(scope.getByRole('menuitem', named))
+            .or(scope.getByRole('menuitemradio', named))
             .first()
             .click({ timeout: 5000 });
         }

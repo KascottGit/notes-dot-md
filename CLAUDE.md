@@ -49,18 +49,20 @@ src/
   editor/board.ts        task boards: parse columns/cards, move/add/rename/archive, attachments (no DOM)
   editor/cardRules.ts    card editor rules: no # / ## lines, date chips
   editor/wordExport.ts   note text as blocks and runs for a Word file (no DOM)
+  editor/wordImport.ts   a Word file's document tree as markdown; as a board or story (no DOM)
   store/noteSession.ts   one open note: autosave, conflict check, app properties
   store/noteList.ts      list filtering, search results, sorting
   store/route.ts         the note in the URL
   store/tagColors.ts     each document's saved tags and their colors (app properties)
   ui/                    Svelte components
   ui/Workspace.svelte    ties them together: the list, the open note (open, create, save), the URL
-  ui/savedTags.svelte.ts, recentlyDeleted.svelte.ts, noteSearch.svelte.ts, categoryActions.ts, noteImages.ts
+  ui/savedTags.svelte.ts, recentlyDeleted.svelte.ts, noteSearch.svelte.ts, categoryActions.ts, noteImages.ts,
+  ui/wordImport.svelte.ts
                          parts of Workspace, each with a small host interface to what it needs from there
   ui/messages.ts         toast type, error text
   ui/keyboardFit.ts      fitting the app above the iPhone keyboard
   ui/images.ts           preparing and showing card images
-  ui/wordFiles.ts        Word files: the only module that loads the docx library (on first use)
+  ui/wordFiles.ts        Word files: the only module that loads the docx and mammoth libraries (on first use)
   app.css                theme tokens and shared styles
 scripts/make-icons.py    draws the app icons
 harness/                 the app on a fake Drive with sample notes, and screenshots of it

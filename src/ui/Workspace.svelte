@@ -85,6 +85,7 @@
   import { createNoteSearch } from './noteSearch.svelte';
   import { createRecentlyDeleted } from './recentlyDeleted.svelte';
   import { createSavedTags } from './savedTags.svelte';
+  import { createWordImport, IMPORT_KINDS, WORD_ACCEPT } from './wordImport.svelte';
 
   interface Props {
     account: Account | null;
@@ -386,6 +387,23 @@
     editableNote: () => (session?.state.readOnly ? undefined : session?.state.note),
     latestNote,
     replaceNote,
+    toast: (t) => (toast = t),
+  });
+
+  /** The New menu's "Import Word file…" picker. */
+  let wordPicker = $state<HTMLInputElement>();
+
+  const wordImport = createWordImport({
+    folderId: () => (folders ? (selectedCategory ?? folders.defaultId) : null),
+    namesIn: (id) => notes.filter((n) => n.folderId === id).map((n) => n.name),
+    imagesFolder: images.folder,
+    async open(note, text) {
+      notes = [...notes, note];
+      createdHere.add(note.id);
+      remember(note, text);
+      await openNote(note);
+    },
+    remove: (note) => void deleteNote(note),
     toast: (t) => (toast = t),
   });
 
@@ -1129,6 +1147,18 @@
     if (editor && files.length) void addNoteImages(files, editor.markSpot());
   }}
 />
+<input
+  bind:this={wordPicker}
+  class="picker"
+  type="file"
+  accept={WORD_ACCEPT}
+  tabindex="-1"
+  onchange={(e) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (file) void wordImport.picked(file);
+  }}
+/>
 
 <div class="workspace" data-view={view} class:animate class:collapsed={sidebarCollapsed}>
   <aside>
@@ -1149,6 +1179,7 @@
       error={listError}
       onOpen={(note) => openNote(note, false, true)}
       onNew={(kind) => newNote(kind)}
+      onImportWord={() => wordPicker?.click()}
       onSelectCategory={(id) => (selectedCategory = id)}
       onSort={selectSort}
       onTypeFilter={selectTypeFilter}
@@ -1350,6 +1381,17 @@
     <Toast message={deleted.toast} onClose={deleted.closeToast} />
   {/if}
 </DeletedDialog>
+
+<NameDialog
+  open={wordImport.pending !== null}
+  title="Import Word file"
+  label="Title"
+  initial={wordImport.pending?.title ?? ''}
+  confirmLabel="Import"
+  choices={IMPORT_KINDS}
+  onSubmit={wordImport.submit}
+  onClose={wordImport.cancel}
+/>
 
 <NameDialog
   open={creatingCategory}
