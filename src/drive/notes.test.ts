@@ -15,6 +15,7 @@ import {
   isBoardNote,
   isStoryNote,
   propertyChanges,
+  documentPreview,
   typeProperties,
   isPinned,
   listCategories,
@@ -442,9 +443,28 @@ describe('note type', () => {
     const note = await createNote(drive, defaultId, 'Tale', story, typeProperties(story));
     expect(isStoryNote(note)).toBe(true);
     expect(isBoardNote(note)).toBe(false);
-    // No preview line for a story; a note's marker removed makes it a note again.
-    expect(propertyChanges(note, story)).toEqual({});
+    // A story's preview is its logline; a note's marker removed makes it a note again.
+    expect(propertyChanges(note, story)).toEqual({ preview: 'A logline.' });
     expect(propertyChanges(note, 'A logline.')).toEqual({ type: null, preview: 'A logline.' });
+  });
+});
+
+describe('documentPreview', () => {
+  it('shows a story\'s logline, blank without one', () => {
+    const story = '<!-- notes.md:story -->\nThe **town** leans.\n\n## Dawn\nText\n\n# Act two\n';
+    expect(documentPreview(story, 'Tale')).toBe('The town leans.');
+    expect(documentPreview('<!-- notes.md:story -->\n\n## Dawn\nText\n', 'Tale')).toBe('');
+  });
+
+  it('counts a board\'s cards per column, without the archive', () => {
+    const board =
+      '<!-- notes.md:board -->\n# To do\n## A\n## B\n# Doing\n# Done\n## C\n# Archive\n## D\n';
+    expect(documentPreview(board, 'Trip')).toBe('To do 2 · Doing 0 · Done 1');
+    expect(documentPreview(board, 'Trip', 12)).toBe('To do 2 · D');
+  });
+
+  it('gives a note its first words', () => {
+    expect(documentPreview('# Plan\n\nBuy milk', 'Plan')).toBe('Buy milk');
   });
 });
 

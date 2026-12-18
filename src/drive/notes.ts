@@ -8,8 +8,8 @@
  * Notes are identified by Drive file id, never by path or title.
  * Nothing is ever hard-deleted: delete means `trashed: true`.
  */
-import { documentMarker } from '../editor/board';
-import { previewText } from '../editor/markdown';
+import { documentMarker, parseBoard, visibleColumns } from '../editor/board';
+import { cutToBytes, previewText } from '../editor/markdown';
 import type { StorageLike } from '../store/storage';
 import type { DriveClient } from './client';
 import {
@@ -594,15 +594,28 @@ export function notePreview(note: Note): string {
 }
 
 /**
+ * The preview line for the list (SPEC "Preview line"): a note's first words,
+ * a story's logline (its intro), a board's columns with their card counts
+ * (`To do 5 · Doing 2 · Done 12`, the archive left out).
+ */
+export function documentPreview(text: string, title: string, maxBytes = PREVIEW_MAX_BYTES): string {
+  const type = documentMarker(text);
+  if (!type) return previewText(text, title, maxBytes);
+  const board = parseBoard(text);
+  if (type === 'story') return previewText(text.slice(board.intro.from, board.intro.to), '', maxBytes);
+  const counts = visibleColumns(board).map(({ column }) => `${column.title} ${column.cards.length}`);
+  return cutToBytes(counts.join(' · '), maxBytes);
+}
+
+/**
  * App properties that follow from a note's text and differ from what the file
- * has: the type (board or story) and the preview line for the list (none for
- * boards and stories).
+ * has: the type (board or story) and the preview line for the list.
  * A `tags` list from an earlier version is removed. Sent along with every
  * save, by the app and by the connector.
  */
 export function propertyChanges(note: Note, text: string): PropertyChanges {
   const type = documentMarker(text);
-  const preview = type ? '' : previewText(text, note.title, PREVIEW_MAX_BYTES);
+  const preview = documentPreview(text, note.title);
   const wanted: PropertyChanges = {
     type,
     preview: preview || null,

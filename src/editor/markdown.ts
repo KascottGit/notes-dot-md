@@ -337,7 +337,7 @@ function plainInline(text: string): string {
 }
 
 /** Cut text to at most `maxBytes` of UTF-8, at a character (not byte) boundary. */
-function cutToBytes(text: string, maxBytes: number): string {
+export function cutToBytes(text: string, maxBytes: number): string {
   const encoder = new TextEncoder();
   if (encoder.encode(text).length <= maxBytes) return text;
   let out = '';

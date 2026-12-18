@@ -150,11 +150,13 @@ export const sampleFiles: Partial<FakeFile>[] = [
   note('note', 'Weekend plan', 'general', KITCHEN_SINK, { 'tag.home': 'green' }),
   note('board', 'Project board', 'school', BOARD, {
     type: 'board',
+    preview: 'Todo 2 · Ongoing 1 · Done 1',
     'tag.school': 'purple',
     'tag.home': 'green',
   }),
   note('story', 'The sliding town', 'ideas', STORY, {
     type: 'story',
+    preview: 'A town slides an inch downhill every night, and only the baker notices.',
     'tag.setup': 'teal',
     'tag.conflict': 'red',
     'tag.night': 'blue',

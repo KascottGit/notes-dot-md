@@ -30,7 +30,7 @@ A tile with no title.
 - **Intro** = the text between the marker and the first heading of either level (a logline).
 - **Moves only move their lines:** moving a tile (also into another chapter or before the first one), moving a chapter (never before the leading group), inserting a tile or chapter after a given tile, and deleting a chapter each change only the lines they are about. Inserting a chapter after a tile gives it the tiles that followed in that chapter; deleting a chapter removes only its heading line, so its tiles join the chapter before it (or the leading group).
 - **New story** (Story in the New button's menu) creates a file with the marker and one empty tile: `<!-- notes.md:story -->`, a blank line, `##`.
-- **Type on the file:** `appProperties.type = "story"`, kept in step with the marker like a board's (see "Note or board" in [`notes.md`](notes.md)). Stories have no preview line in the list.
+- **Type on the file:** `appProperties.type = "story"`, kept in step with the marker like a board's (see "Note or board" in [`notes.md`](notes.md)). The list's preview line shows the intro (logline).
 
 ### Story view
 

@@ -349,8 +349,8 @@
           {note.title}
         </span>
         <!-- Always the line's room (empty for boards and empty notes), so all cards are the same height. -->
-        <span class="preview" aria-hidden={!notePreview(note) || noteKind(note) !== 'note'}>
-          {noteKind(note) !== 'note' ? '\u00a0' : notePreview(note) || '\u00a0'}
+        <span class="preview" aria-hidden={!notePreview(note)}>
+          {notePreview(note) || '\u00a0'}
         </span>
         <!-- Note, board or story: the same icons as the New menu (and the header's switch between board and text). -->
         {#snippet kind()}
