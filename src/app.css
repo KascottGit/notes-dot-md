@@ -190,3 +190,22 @@ body {
     display: none;
   }
 }
+
+/*
+ * While the format bar shows at the bottom on phones (the conditions in
+ * Workspace.svelte), toasts sit above it: its 44px buttons, 2px padding twice
+ * and the 1px border, plus the home indicator without an on-screen keyboard.
+ */
+@media (max-width: 899px) {
+  .shell:has(.main > .toolbar):has(.main .cm-content:focus-within),
+  .shell:has(.main > .toolbar):has(.main input[type='date']:focus),
+  .shell:has(.main > .toolbar:focus-within) {
+    --format-bar: 49px;
+  }
+
+  .shell:not([data-keyboard]):has(.main > .toolbar):has(.main .cm-content:focus-within),
+  .shell:not([data-keyboard]):has(.main > .toolbar):has(.main input[type='date']:focus),
+  .shell:not([data-keyboard]):has(.main > .toolbar:focus-within) {
+    --format-bar: calc(49px + env(safe-area-inset-bottom));
+  }
+}

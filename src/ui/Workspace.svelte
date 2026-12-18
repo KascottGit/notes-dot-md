@@ -1665,6 +1665,32 @@
       animation: from-left 220ms ease-out;
     }
 
+    /*
+     * The format bar sits last in the pane, right above the keyboard (the app
+     * ends there, see keyboardFit), and shows only while text is being edited:
+     * the cursor in a note, card or tile body, the bar itself (its heading
+     * menu) or the board's date picker. Not for titles, the find bar or
+     * dialogs. Same DOM as on desktop, so nothing remounts and focus stays.
+     * app.css sets --format-bar for toasts under the same conditions.
+     */
+    .main > :global(.toolbar) {
+      display: none;
+      order: 1;
+      border-top: 1px solid var(--border);
+      border-bottom: 0;
+    }
+
+    .main:has(:global(.cm-content:focus-within)) > :global(.toolbar),
+    .main:has(:global(input[type='date']:focus)) > :global(.toolbar),
+    .main > :global(.toolbar:focus-within) {
+      display: block;
+    }
+
+    /* A hardware keyboard: no on-screen keyboard under the bar, so keep the home indicator clear. */
+    :global(.shell:not([data-keyboard])) .main > :global(.toolbar) {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
     @keyframes from-right {
       from {
         opacity: 0.6;

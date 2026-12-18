@@ -55,7 +55,8 @@
     position: fixed;
     /* Undo the browser's popover defaults (centered, bordered). */
     inset: auto;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    /* Above the phone format bar while it shows (--format-bar, set in app.css). */
+    bottom: calc(16px + var(--format-bar, env(safe-area-inset-bottom)));
     left: 50%;
     margin: 0;
     border: 0;

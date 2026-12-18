@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { keyboardHeight, revealDelta } from './keyboardFit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fitKeyboard, keyboardHeight, revealDelta } from './keyboardFit';
 
 describe('keyboardHeight', () => {
   it('is the covered part of the window', () => {
@@ -29,5 +29,68 @@ describe('revealDelta', () => {
 
   it('uses a smaller margin when the box is tiny', () => {
     expect(revealDelta({ top: 140, bottom: 160 }, { top: 100, bottom: 130 }, 32)).toBe(35);
+  });
+});
+
+describe('fitKeyboard', () => {
+  type Listener = (event?: unknown) => void;
+
+  /** A window, visual viewport and document with just what fitKeyboard uses. */
+  function setup() {
+    const viewportListeners: Record<string, Listener[]> = {};
+    const viewport = {
+      height: 844,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener: (type: string, fn: Listener) => (viewportListeners[type] ??= []).push(fn),
+      removeEventListener: () => {},
+    };
+    vi.stubGlobal('window', {
+      innerHeight: 844,
+      innerWidth: 390,
+      scrollY: 0,
+      visualViewport: viewport,
+      scrollTo: () => {},
+      getSelection: () => null,
+    });
+    vi.stubGlobal('document', {
+      activeElement: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal('localStorage', undefined);
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const node = { style: { height: '' }, dataset: {} as Record<string, string> };
+    const action = fitKeyboard(node as unknown as HTMLElement);
+    const resize = (height: number) => {
+      viewport.height = height;
+      viewportListeners.resize?.forEach((fn) => fn());
+      vi.advanceTimersByTime(200);
+    };
+    return { node, action, resize };
+  }
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('marks the shell with data-keyboard while it fits an on-screen keyboard', () => {
+    const { node, action, resize } = setup();
+    expect('keyboard' in node.dataset).toBe(false);
+
+    resize(508);
+    expect(node.style.height).toBe('508px');
+    expect('keyboard' in node.dataset).toBe(true);
+
+    resize(844);
+    expect(node.style.height).toBe('');
+    expect('keyboard' in node.dataset).toBe(false);
+
+    resize(508);
+    action.destroy?.();
+    expect('keyboard' in node.dataset).toBe(false);
   });
 });

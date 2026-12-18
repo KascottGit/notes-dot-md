@@ -4,7 +4,9 @@
  *   npm run shots -- --scene note,board --view phone --theme dark
  *   npm run shots -- --scene note --click "More" --click "Tags"
  *
- * --scene  list, note, board, story, long, readonly, loading, loading-board, empty (default: all)
+ * --scene  list, note, board, story, long, readonly, loading, loading-board, empty, typing,
+ *          typing-board (default: all); the typing scenes put the cursor in the note or a card
+ *          body first (on phones that shows the format bar at the bottom)
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
  * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
@@ -36,6 +38,13 @@ const SCENES = {
   loading: '?loading#/n/note',
   'loading-board': '?loading#/n/board',
   empty: '?empty',
+  typing: '#/n/note',
+  'typing-board': '#/n/board',
+};
+/** Where the typing scenes put the cursor. */
+const FOCUS = {
+  typing: '.editor .cm-content',
+  'typing-board': '.card .cm-content',
 };
 const VIEWS = {
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -110,6 +119,7 @@ try {
           if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
         });
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
+        if (FOCUS[scene]) await page.locator(FOCUS[scene]).first().click({ timeout: 5000 });
         for (const type of ['drag', 'drop']) {
           if (!values[type]) continue;
           const name = values[type].split('/').pop();

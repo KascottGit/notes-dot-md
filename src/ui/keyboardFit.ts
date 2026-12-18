@@ -1,7 +1,8 @@
 /**
- * Svelte action for iPhone Safari's on-screen keyboard: keeps the header and
- * format bar at the top and shrinks the app to the space above the keyboard,
- * with the line you tapped in view. Like Apple Notes.
+ * Svelte action for iPhone Safari's on-screen keyboard: keeps the header at
+ * the top and shrinks the app to the space above the keyboard, with the line
+ * you tapped in view (the format bar, last in the note pane, then sits right
+ * on the keyboard). Like Apple Notes.
  *
  * Safari lays the keyboard over the page and shifts the whole page up to
  * show the caret, taking the header with it. Earlier tries followed every
@@ -127,9 +128,16 @@ export function fitKeyboard(node: HTMLElement) {
   /** Until when caret moves count as the tap placing it (just after focus). */
   let placingUntil = 0;
 
+  /**
+   * Size the app to the space above the keyboard, or back to full height.
+   * `data-keyboard` marks the fit, so the format bar knows it sits on the
+   * keyboard and needs no room for the home indicator.
+   */
   const setHeight = (height: number | null) => {
     const value = height ? `${Math.round(height)}px` : '';
     if (node.style.height !== value) node.style.height = value;
+    if (height) node.dataset.keyboard = '';
+    else delete node.dataset.keyboard;
   };
 
   /** Scroll the focused editable's caret into view, inside the app. */
