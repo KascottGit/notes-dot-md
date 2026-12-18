@@ -4,7 +4,7 @@
   the part on screen). It only reads: jumping goes through onJump, scrolling through the
   scroller. Notes give it their headings; stories will give it chapters and tiles.
   Mouse: always shown; hover names a mark, a click jumps, dragging scrolls.
-  Touch: shown while scrolling; grab it to scrub, letting go jumps.
+  Touch: grab it to scrub, letting go jumps. Shown whenever there is a mark.
 -->
 <script lang="ts" module>
   /** A mark: `top` from 0 (top of the content) to 1 (bottom). */
@@ -38,7 +38,7 @@
   let { read, scroller, version, onJump }: Props = $props();
 
   let now = $state<StripState<M>>({ marks: [], current: -1 });
-  /** Shown at all: two headings or more, and taller than two screens. */
+  /** Shown at all: there is a heading (or chapter, column, tile, card) to mark. */
   let enough = $state(false);
   /** How far the scroll bar takes from the right edge. */
   let scrollbar = $state(0);
@@ -48,7 +48,7 @@
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       now = read();
-      enough = now.marks.length >= 2 && scroller.scrollHeight > 2 * scroller.clientHeight;
+      enough = now.marks.length > 0;
       scrollbar = scroller.offsetWidth - scroller.clientWidth;
     });
   }
@@ -57,22 +57,8 @@
   let mouse = $state(fine.matches);
   const onPointerKind = () => (mouse = fine.matches);
 
-  /** Touch screens: shown while scrolling, and for 1.5s after. */
-  let awake = $state(false);
-  let sleepTimer: ReturnType<typeof setTimeout> | undefined;
-  const SLEEP_MS = 1500;
-
-  function wake() {
-    awake = true;
-    clearTimeout(sleepTimer);
-    sleepTimer = setTimeout(() => {
-      if (!scrubbing) awake = false;
-    }, SLEEP_MS);
-  }
-
   function onScroll() {
     update();
-    if (!mouse) wake();
   }
 
   $effect(() => {
@@ -99,7 +85,6 @@
 
   onDestroy(() => {
     cancelAnimationFrame(frame);
-    clearTimeout(sleepTimer);
   });
 
   // ---------------------------------------------------------- Pointer
@@ -160,7 +145,6 @@
     press = { id: event.pointerId, y: event.clientY, moved: false };
     if (!mouse) {
       scrubbing = true;
-      clearTimeout(sleepTimer);
       name(markAbove(event.clientY), event.clientY);
     }
   }
@@ -197,7 +181,6 @@
     const target = named === null ? undefined : now.marks[named];
     scrubbing = false;
     named = null;
-    wake();
     if (moved && target) onJump(target);
   }
 
@@ -209,14 +192,12 @@
 
   /** H1 longest, H3 and deeper the shortest. */
   const width = (level: number) => (level <= 1 ? 12 : level === 2 ? 8 : 5);
-  const shown = $derived(enough && (mouse || awake || scrubbing));
 </script>
 
 {#if enough}
   <div
     class="overview"
     class:mouse
-    class:shown
     class:scrubbing
     style:right="{scrollbar}px"
     bind:this={strip}
@@ -260,22 +241,14 @@
 {/if}
 
 <style>
-  /* Touch: a 44px wide area to grab, the marks drawn at its right edge. */
+  /* Touch: a 24px wide area to grab (narrow, as it is always there), the marks drawn at its right edge. */
   .overview {
     position: absolute;
     top: 8px;
     bottom: 8px;
     z-index: 5;
-    width: 44px;
-    opacity: 0;
-    pointer-events: none;
+    width: 24px;
     touch-action: none;
-    transition: opacity 200ms ease;
-  }
-
-  .overview.shown {
-    opacity: 1;
-    pointer-events: auto;
   }
 
   /* Mouse: about 12px, always there. */

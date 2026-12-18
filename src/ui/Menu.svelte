@@ -41,12 +41,42 @@
   }: Props = $props();
 
   let panel = $state<HTMLDivElement>();
+  /** Opens above its button: there wasn't room for it below. */
+  let up = $state(false);
+  /** The most it may take, in pixels, where the screen is short. */
+  let room = $state<number | null>(null);
+
+  /**
+   * Keep the whole menu on screen (above the keyboard too): open it above
+   * its button when it doesn't fit below and there is more room above, and
+   * let it scroll in what room there is.
+   */
+  function fit() {
+    const box = panel?.offsetParent?.getBoundingClientRect();
+    if (!panel || !box) return;
+    const view = window.visualViewport;
+    let top = view?.offsetTop ?? 0;
+    let bottom = top + (view?.height ?? window.innerHeight);
+    // A scrolling box around it (a story) cuts it off at its own edges.
+    for (let el = panel.parentElement; el; el = el.parentElement) {
+      if (!/auto|scroll|hidden/.test(getComputedStyle(el).overflowY)) continue;
+      const clip = el.getBoundingClientRect();
+      top = Math.max(top, clip.top);
+      bottom = Math.min(bottom, clip.bottom);
+    }
+    const below = bottom - box.bottom - 12;
+    const above = box.top - top - 12;
+    const height = panel.scrollHeight;
+    up = height > below && above > below;
+    room = height > (up ? above : below) ? Math.max(up ? above : below, 120) : null;
+  }
   /** Where the focus was, for Escape to put it back (the editor, after Ctrl+Shift+O). */
   const before = document.activeElement;
 
   const buttons = () => Array.from(panel?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
 
   onMount(() => {
+    fit();
     const list = buttons();
     const mark = list.find((b) => b.getAttribute('aria-current') === 'location');
     if (mark && panel) {
@@ -101,6 +131,8 @@
   role="menu"
   aria-label={label}
   bind:this={panel}
+  class:up
+  style:max-height={room === null ? undefined : `${room}px`}
   style:left={left === undefined ? undefined : `${left}px`}
   style:right={left === undefined ? '0' : undefined}
 >
@@ -139,6 +171,11 @@
     border-radius: 10px;
     background: var(--bg);
     box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  }
+
+  .menu.up {
+    top: auto;
+    bottom: calc(100% + 4px);
   }
 
   .item {
