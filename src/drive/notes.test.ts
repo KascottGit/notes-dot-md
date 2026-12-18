@@ -450,13 +450,13 @@ describe('note type', () => {
 });
 
 describe('documentPreview', () => {
-  it('shows a story\'s logline, blank without one', () => {
+  it("shows a story's logline, blank without one", () => {
     const story = '<!-- notes.md:story -->\nThe **town** leans.\n\n## Dawn\nText\n\n# Act two\n';
     expect(documentPreview(story, 'Tale')).toBe('The town leans.');
     expect(documentPreview('<!-- notes.md:story -->\n\n## Dawn\nText\n', 'Tale')).toBe('');
   });
 
-  it('counts a board\'s cards per column, without the archive', () => {
+  it("counts a board's cards per column, without the archive", () => {
     const board =
       '<!-- notes.md:board -->\n# To do\n## A\n## B\n# Doing\n# Done\n## C\n# Archive\n## D\n';
     expect(documentPreview(board, 'Trip')).toBe('To do 2 · Doing 0 · Done 1');

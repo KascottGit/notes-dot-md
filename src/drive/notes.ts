@@ -602,8 +602,11 @@ export function documentPreview(text: string, title: string, maxBytes = PREVIEW_
   const type = documentMarker(text);
   if (!type) return previewText(text, title, maxBytes);
   const board = parseBoard(text);
-  if (type === 'story') return previewText(text.slice(board.intro.from, board.intro.to), '', maxBytes);
-  const counts = visibleColumns(board).map(({ column }) => `${column.title} ${column.cards.length}`);
+  if (type === 'story')
+    return previewText(text.slice(board.intro.from, board.intro.to), '', maxBytes);
+  const counts = visibleColumns(board).map(
+    ({ column }) => `${column.title} ${column.cards.length}`,
+  );
   return cutToBytes(counts.join(' · '), maxBytes);
 }
 
