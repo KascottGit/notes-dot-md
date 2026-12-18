@@ -50,6 +50,7 @@
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
   import { uploadImageFile } from './images';
+  import { errorText } from './messages';
   import Toast from './Toast.svelte';
 
   interface Props {
@@ -224,8 +225,6 @@
     onEdit(setAttachments(text, imagesFor, next));
     onSave();
   }
-
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   // ---------------------------------------------------------- Focus and toolbar
 

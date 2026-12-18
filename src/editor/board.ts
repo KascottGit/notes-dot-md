@@ -1,5 +1,5 @@
 /**
- * Task boards (SPEC "Later phase: task board"). A board is a note whose first
+ * Task boards (SPEC "Task board"). A board is a note whose first
  * line is the board marker. `# ` headings are columns, `## ` headings are
  * cards, and everything under a card heading is the card's markdown body.
  *

@@ -1,0 +1,131 @@
+/**
+ * Screenshots of the harness, put together in one sheet: `npm run shots`.
+ *
+ *   npm run shots -- --scene note,board --view phone --theme dark
+ *   npm run shots -- --scene note --click "More" --click "Tags"
+ *
+ * --scene  list, note, board, loading, loading-board, empty (default: all)
+ * --view   desktop (1280), narrow (1000), phone (390) (default: all)
+ * --theme  light, dark (default: both)
+ * --click  a button's name, pressed before the screenshot; repeat for more
+ *
+ * Writes harness/shots/<scene>-<view>-<theme>.png and sheet.png (all of them,
+ * smaller). Exits with an error if the page logged one. Uses the installed
+ * Chromium or Chrome; set CHROMIUM_PATH if it isn't found.
+ */
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const SCENES = {
+  list: '',
+  note: '#/n/note',
+  board: '#/n/board',
+  loading: '?loading#/n/note',
+  'loading-board': '?loading#/n/board',
+  empty: '?empty',
+};
+const VIEWS = {
+  desktop: { viewport: { width: 1280, height: 800 } },
+  narrow: { viewport: { width: 1000, height: 800 } },
+  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+};
+const THEMES = { light: {}, dark: {} };
+
+const { values } = parseArgs({
+  options: {
+    scene: { type: 'string' },
+    view: { type: 'string' },
+    theme: { type: 'string' },
+    click: { type: 'string', multiple: true, default: [] },
+  },
+});
+
+function pick(option, all) {
+  const names = values[option]?.split(',') ?? Object.keys(all);
+  const unknown = names.filter((name) => !(name in all));
+  if (unknown.length) {
+    console.error(`Unknown --${option}: ${unknown}. Choose from ${Object.keys(all).join(', ')}.`);
+    process.exit(1);
+  }
+  return names;
+}
+const scenes = pick('scene', SCENES);
+const views = pick('view', VIEWS);
+const themes = pick('theme', THEMES);
+
+const executablePath = [
+  process.env.CHROMIUM_PATH,
+  '/usr/bin/chromium',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/brave',
+  process.env.PLAYWRIGHT_BROWSERS_PATH && `${process.env.PLAYWRIGHT_BROWSERS_PATH}/chromium`,
+].find((path) => path && existsSync(path));
+if (!executablePath) {
+  console.error('No Chromium or Chrome found. Install one, or set CHROMIUM_PATH.');
+  process.exit(1);
+}
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = `${here}shots/`;
+await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
+
+const server = await createServer({ configFile: `${here}vite.config.ts`, logLevel: 'error' });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ executablePath });
+const errors = [];
+const shots = [];
+try {
+  for (const view of views) {
+    for (const theme of themes) {
+      for (const scene of scenes) {
+        const name = `${scene}-${view}-${theme}`;
+        const context = await browser.newContext({
+          ...VIEWS[view],
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+          locale: 'en-GB',
+        });
+        const page = await context.newPage();
+        page.on('pageerror', (error) => errors.push(`${name}: ${error.message}`));
+        page.on('console', (message) => {
+          if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
+        });
+        await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
+        for (const label of values.click) {
+          await page.getByRole('button', { name: label }).first().click({ timeout: 5000 });
+        }
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${out}${name}.png` });
+        shots.push(name);
+        await context.close();
+      }
+    }
+  }
+  const tiles = await Promise.all(
+    shots.map(async (name) => {
+      const png = (await readFile(`${out}${name}.png`)).toString('base64');
+      return `<figure><figcaption>${name}</figcaption><img src="data:image/png;base64,${png}"></figure>`;
+    }),
+  );
+  const sheet = await browser.newPage({ viewport: { width: 1600, height: 400 } });
+  await sheet.setContent(
+    `<style>body{display:flex;flex-wrap:wrap;gap:12px;margin:12px;background:#888;font:14px sans-serif}
+     figure{margin:0}img{display:block;height:380px}</style>${tiles.join('')}`,
+  );
+  await sheet.screenshot({ path: `${out}sheet.png`, fullPage: true });
+} finally {
+  await browser.close();
+  await server.close();
+}
+console.log(`${shots.length} screenshots in harness/shots/, all together in sheet.png`);
+if (errors.length) {
+  console.error([...new Set(errors)].join('\n'));
+  process.exit(1);
+}
