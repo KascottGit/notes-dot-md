@@ -364,10 +364,5 @@
     .card:hover:not(.typing) .title-row {
       --line-clip: max(0px, calc(var(--hover-growth) - 13px));
     }
-
-    .card.typing .reveal {
-      width: 0;
-      opacity: 0;
-    }
   }
 </style>

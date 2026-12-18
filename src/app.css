@@ -152,6 +152,10 @@ body {
  * screens then swipe, or remove somewhere else). Keep the buttons at the
  * box's start (no `justify-content: flex-end`): they travel in with its
  * growing left edge; pinned to the right they would only be uncovered.
+ * While text in the item has focus (a title or a card's body being typed),
+ * they slide away, so they never cover or cut short what is being typed.
+ * The text beside them ends early with an ellipsis instead of hiding under
+ * them or rewrapping (see CLAUDE.md, Layout).
  */
 .reveal {
   display: inline-flex;
@@ -172,6 +176,12 @@ body {
   .reveal:focus-within {
     width: var(--reveal-width, 44px);
     opacity: 1;
+  }
+
+  .reveal-host:has(:is(input:not([type='checkbox']), textarea, [contenteditable='true']):focus)
+    .reveal {
+    width: 0;
+    opacity: 0;
   }
 }
 
