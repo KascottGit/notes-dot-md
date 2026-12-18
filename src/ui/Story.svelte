@@ -771,14 +771,6 @@
     opacity: 1;
   }
 
-  /* The + under an empty chapter has room of its own. */
-  .chapter + .plus,
-  .chapter-intro + .plus,
-  .intro + .plus,
-  .plus:first-child {
-    justify-content: flex-start;
-  }
-
   /* The + row already gives a chapter some room above it. */
   .plus + .chapter {
     margin-top: 4px;
