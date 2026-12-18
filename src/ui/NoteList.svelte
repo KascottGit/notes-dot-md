@@ -418,12 +418,14 @@
       <button
         bind:this={newButton}
         class="new"
+        aria-label="New"
         aria-haspopup="menu"
         aria-expanded={newOpen}
         disabled={loading}
         onclick={() => (newOpen = !newOpen)}
       >
-        New <Icon name="chevronDown" size={16} />
+        <span class="new-label">New <Icon name="chevronDown" size={16} /></span>
+        <span class="new-plus"><Icon name="plus" size={26} /></span>
       </button>
       {#if newOpen}
         <Menu
@@ -653,6 +655,55 @@
     font: inherit;
     font-weight: 600;
     cursor: pointer;
+  }
+
+  .new-label,
+  .new-plus {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  /*
+   * Phones: New is a round button at the bottom right of the list, where the
+   * thumb reaches it; search gets the top row. Inside the list (not fixed to
+   * the window), so it stays above the iPhone keyboard (keyboardFit sizes the app).
+   */
+  @media (max-width: 899px) {
+    .list {
+      position: relative;
+    }
+
+    .new-wrap {
+      position: absolute;
+      right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      z-index: 10;
+    }
+
+    .new {
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+      border-radius: 50%;
+      box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+    }
+
+    .new-label {
+      display: none;
+    }
+
+    /* Room to scroll the last note out from under the button. */
+    .notes {
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (min-width: 900px) {
+    .new-plus {
+      display: none;
+    }
   }
 
   .new-item {

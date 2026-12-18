@@ -64,7 +64,6 @@ Out of scope: offline editing (the app needs a network connection), installing i
 Open questions:
 
 - [ ] Use a custom domain instead of `<username>.github.io/notes-dot-md/`?
-- [ ] **New button at the bottom on phones?** Below 900px, the New button would become a round `plus` button (56px, accent color) at the bottom right of the note list, above the iPhone keyboard and the safe area, opening the same menu (above the button). Search then takes the top row's full width. Desktop keeps "New" next to search. For: the thumb reaches it one-handed, as with compose in iOS Notes and Mail, and search gets more room. Against: it covers part of the last rows (the list needs bottom padding to scroll past it), and it's one more layout that only phones have. Decide after the regrouped New menu is built.
 
 ## To do
 
