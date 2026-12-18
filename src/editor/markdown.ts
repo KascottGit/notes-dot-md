@@ -136,7 +136,8 @@ const WRAPS: Record<string, 'strong' | 'em' | 'strike'> = {
   Emphasis: 'em',
   Strikethrough: 'strike',
 };
-const MARKS = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'LinkMark']);
+/** Markers that are not drawn (a `>` starting a quote's later lines is inside its paragraph). */
+const MARKS = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'LinkMark', 'QuoteMark']);
 
 /** The inline content of `node` between `from` and `to`. */
 export function parseInline(
@@ -188,6 +189,8 @@ export function parseInline(
       out.push({ type: 'link', href: autolinkHref(url), children: [{ type: 'text', text: url }] });
     } else if (name === 'Escape') {
       text(child.from + 1, child.to);
+    } else if (name === 'HardBreak') {
+      out.push({ type: 'text', text: '\n' });
     } else if (name === 'Entity') {
       out.push({ type: 'entity', text: doc.sliceString(child.from, child.to) });
     } else {

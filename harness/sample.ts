@@ -18,6 +18,14 @@ const note = (
   appProperties: Record<string, string> = {},
 ): Partial<FakeFile> => ({ id, name: `${title}.md`, parents: [parent], content, appProperties });
 
+/** A small picture (a blue gradient), as an image in Drive. */
+const PHOTO = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAOElEQVR42u3OCQ0AIBAEseVRiSaEnSxsXEgnI6Dj3FpJn3dmWgUEBAQEBAQEBAQEBAQEBAT0N+gB/XcC91W5qCgAAAAASUVORK5CYII=',
+  ),
+  (c) => c.charCodeAt(0),
+);
+
 const KITCHEN_SINK = `# Weekend plan
 
 Some **bold**, *italic*, ~~struck~~ and \`code\`, a [link](https://example.com) and a #home tag.
@@ -178,5 +186,23 @@ export const sampleFiles: Partial<FakeFile>[] = [
     preview: 'Always on top.',
   }),
   note('blank', 'Untitled', 'ideas', ''),
+  // Shared with the user to read only; with an image in Drive.
+  {
+    ...note(
+      'readonly',
+      'Shared packing list',
+      'travel',
+      `${KITCHEN_SINK}\n![A photo](https://drive.google.com/file/d/photo/view)\n`,
+    ),
+    readOnly: true,
+  },
+  folder('attachments', '.attachments'),
+  {
+    id: 'photo',
+    name: 'Photo.png',
+    mimeType: 'image/png',
+    parents: ['attachments'],
+    data: new Blob([PHOTO], { type: 'image/png' }),
+  },
   { ...note('trashed', 'A deleted note', 'general', 'Gone.'), trashed: true },
 ];

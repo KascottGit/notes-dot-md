@@ -1002,6 +1002,28 @@
     downloadFile(`${sessionState.note.title}.md`, editor.getText(), 'text/markdown');
   }
 
+  let exportingWord = $state(false);
+
+  /** Download the open note's text, unsaved edits included, as `<title>.docx` (SPEC "Export as Word"). */
+  async function exportNoteAsWord() {
+    if (!sessionState || !editor || exportingWord) return;
+    exportingWord = true;
+    const preparing = 'Preparing Word file…';
+    toast = { message: preparing };
+    try {
+      const text = editor.getText();
+      const { title } = sessionState.note;
+      // Loaded on first use, with the libraries it needs.
+      const { exportWord } = await import('./wordFiles');
+      await exportWord(text, title);
+      if (toast?.message === preparing) toast = null;
+    } catch (err) {
+      toast = { message: `Couldn't export as Word: ${errorText(err)}` };
+    } finally {
+      exportingWord = false;
+    }
+  }
+
   async function togglePin(note: Note) {
     const current = notes.find((n) => n.id === note.id) ?? note;
     const pin = !isPinned(current);
@@ -1155,6 +1177,8 @@
         onMove={moveOpenNote}
         onDone={() => editor?.focus()}
         onExport={exportNote}
+        onExportWord={() => void exportNoteAsWord()}
+        {exportingWord}
         onTogglePin={() => sessionState && void togglePin(sessionState.note)}
         onDelete={() => sessionState && void deleteNote(sessionState.note)}
         onDuplicate={opening || creating ? undefined : () => void duplicateOpenNote()}

@@ -1,6 +1,7 @@
-/** Save text as a file through the browser's download (Files on iPhone). */
-export function downloadFile(name: string, text: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** Save text or a file's bytes through the browser's download (Files on iPhone). */
+export function downloadFile(name: string, data: string | Blob, type: string): void {
+  const blob = typeof data === 'string' ? new Blob([data], { type }) : data;
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

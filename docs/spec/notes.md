@@ -38,9 +38,12 @@ Tags are `#words` in the text (see the rendering rules), in notes and on board c
 
 ## Export and copy
 
-Both hand over the raw markdown text, unchanged.
+Export as `.md` and copy hand over the raw markdown text, unchanged. Export as Word is a one-way copy for sharing and printing; the `.md` file stays the only exact copy (golden rule 1).
 
 - **Export button:** the download icon in the note header, next to the outline and delete buttons (also on read-only notes; in the header's more menu on phones, see Mobile). It builds a `Blob` of the editor text (including unsaved edits) with type `text/markdown` and downloads it as `<title>.md`.
+- **Export as Word:** a document icon right after the `.md` export, on notes, boards and stories, read-only ones too (on phones in the more menu, also for read-only notes, so the title keeps its room). It downloads `<title>.docx` built from the editor text, unsaved edits included. While the libraries load (`docx` and the export code are loaded on first use, in their own chunks) the button is disabled and a toast says "Preparing Word file…".
+  - **What it holds:** headings as Word's Heading 1–6 styles (so a re-import gives the same structure); bold, italic, strikethrough, links; bulleted and numbered lists with Word numbering (each numbered list counts from 1); task items as ☐ / ☑ at the start of an unbulleted list item; tables (header row bold, column alignment kept); code (inline and blocks) in a monospace font; quotes indented with a line on the left; rules; frontmatter as a code block. Line breaks inside a paragraph stay line breaks, as in the editor. Images in Drive are fetched through the Drive API and sized to at most the page's text width (WebP converted to PNG); one that fails, or an image from elsewhere, shows its alt text in italics. HTML comments and link reference lines are left out; other HTML stays as its text.
+  - **Boards and stories:** the marker line is left out, and a board's Archive column. Columns and chapters are Heading 1, cards and tiles Heading 2 (an untitled tile is an empty Heading 2). Tags and due dates stay as plain text.
 - **Copy:** selecting text and copying (Ctrl+C or the phone's copy menu) uses CodeMirror's default, which copies the markdown source. Select all and copy takes the whole note. There is no separate copy button (dropped 2026-10-30, since native copy already gives markdown).
 
 Acceptance check: copy a rendered checklist from the app and paste it into a GitHub README editor. The result must be `- [ ] item` lines, not plain text or HTML.

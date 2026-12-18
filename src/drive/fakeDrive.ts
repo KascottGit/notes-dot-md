@@ -19,6 +19,8 @@ export interface FakeFile {
   trashedTime?: string;
   /** Binary content (an uploaded image), served instead of `content`. */
   data?: Blob;
+  /** Shared with the user without edit rights (Drive's `capabilities.canEdit` false). */
+  readOnly?: boolean;
 }
 
 interface Call {
@@ -49,6 +51,7 @@ export function fakeDrive(initial: Partial<FakeFile>[] = []) {
       modifiedTime: f.modifiedTime ?? time,
       ...(f.appProperties ? { appProperties: f.appProperties } : {}),
       ...(f.data ? { data: f.data } : {}),
+      ...(f.readOnly ? { readOnly: true } : {}),
     };
     files.set(file.id, file);
     return file;
@@ -56,8 +59,8 @@ export function fakeDrive(initial: Partial<FakeFile>[] = []) {
   initial.forEach(add);
 
   function meta(f: FakeFile) {
-    const { content: _content, data: _data, version, ...rest } = f; // eslint-disable-line @typescript-eslint/no-unused-vars
-    return { ...rest, version: String(version), capabilities: { canEdit: true } };
+    const { content: _content, data: _data, version, readOnly, ...rest } = f; // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...rest, version: String(version), capabilities: { canEdit: !readOnly } };
   }
 
   /**

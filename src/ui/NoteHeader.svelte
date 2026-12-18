@@ -24,6 +24,10 @@
     onDone: () => void;
     /** Download the note as a `.md` file. */
     onExport: () => void;
+    /** Download the note as a `.docx` file. */
+    onExportWord: () => void;
+    /** The Word file is being made: its button waits. */
+    exportingWord?: boolean;
     onTogglePin: () => void;
     onDelete: () => void;
     /** The number of words in the note, shown after the save status. Null: not shown (boards). */
@@ -71,6 +75,8 @@
     onMove,
     onDone,
     onExport,
+    onExportWord,
+    exportingWord = false,
     onTogglePin,
     onDelete,
     words = null,
@@ -129,7 +135,7 @@
   const hasOutline = $derived(!!readOutline && !!onJump && headings >= 2 && !loading);
 
   interface MoreItem {
-    id: 'board' | 'titles' | 'find' | 'duplicate' | 'pin' | 'export' | 'delete';
+    id: 'board' | 'titles' | 'find' | 'duplicate' | 'pin' | 'export' | 'word' | 'delete';
     label: string;
     icon: IconName;
     run: () => void;
@@ -166,9 +172,15 @@
       const label = pinned ? 'Unpin note' : 'Pin note';
       items.push({ id: 'pin', label, icon: 'pin', run: onTogglePin });
     }
-    if (narrow && !sessionState.readOnly) {
-      items.push({ id: 'export', label: 'Export as .md', icon: 'download', run: onExport });
-      items.push({ id: 'delete', label: 'Move to trash', icon: 'trash', run: onDelete });
+    if (narrow) {
+      // Read-only, Export as .md stays in the header (it is the only action there).
+      if (!sessionState.readOnly) {
+        items.push({ id: 'export', label: 'Export as .md', icon: 'download', run: onExport });
+      }
+      items.push({ id: 'word', label: 'Export as Word', icon: 'fileWord', run: onExportWord });
+      if (!sessionState.readOnly) {
+        items.push({ id: 'delete', label: 'Move to trash', icon: 'trash', run: onDelete });
+      }
     }
     return items;
   });
@@ -277,6 +289,12 @@
       {/if}
       <span class="wide">
         <IconButton icon="download" label="Export as .md" onclick={onExport} />
+        <IconButton
+          icon="fileWord"
+          label="Export as Word"
+          disabled={exportingWord}
+          onclick={onExportWord}
+        />
       </span>
       {#if hasOutline}
         <span class="outline" bind:this={outlineButton}>
@@ -297,7 +315,7 @@
           <IconButton icon="trash" label="Delete note" title="Move to trash" onclick={onDelete} />
         </span>
       {:else}
-        <!-- Read-only: Export is the only one, so it stays in the header. -->
+        <!-- Read-only: Export is the only action, so it stays in the header (Word: in More). -->
         <span class="narrow">
           <IconButton icon="download" label="Export as .md" onclick={onExport} />
         </span>
