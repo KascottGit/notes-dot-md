@@ -84,10 +84,9 @@ export interface OverviewMark {
   heading: Heading;
 }
 
-/** The strip's marks, the part of the note on screen (0–1), and the current mark (-1: none). */
+/** The strip's marks and the current mark (-1: none). */
 export interface Overview {
   marks: OverviewMark[];
-  band: { top: number; height: number };
   current: number;
 }
 
@@ -111,11 +110,7 @@ export function readOverview(view: EditorView): Overview {
     if (heading.tag) mark.tag = heading.tag;
     return mark;
   });
-  return {
-    marks,
-    band: { top: scroller.scrollTop / total, height: Math.min(1, scroller.clientHeight / total) },
-    current,
-  };
+  return { marks, current };
 }
 
 /** The last heading at or before `pos`; -1 when `pos` is above the first one. */

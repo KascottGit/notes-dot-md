@@ -744,8 +744,7 @@
 
   /** The overview strip's view of the editor (only shown once `editorReady`). */
   const overview = {
-    read: (): Overview =>
-      editor?.overview() ?? { marks: [], band: { top: 0, height: 1 }, current: -1 },
+    read: (): Overview => editor?.overview() ?? { marks: [], current: -1 },
     scroller: () => editor!.scroller(),
     jump: (mark: OverviewMark) => editor?.jumpTo(mark.heading, finePointer.matches),
   };

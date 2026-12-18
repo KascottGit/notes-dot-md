@@ -1,7 +1,7 @@
 <!--
   The overview strip (SPEC "Overview strip"): a thin strip beside the scroll
-  bar with a mark per heading, placed by height, and a band for the part on
-  screen. It only reads: jumping goes through onJump, scrolling through the
+  bar with a mark per heading, placed by height (the scroll bar itself shows
+  the part on screen). It only reads: jumping goes through onJump, scrolling through the
   scroller. Notes give it their headings; stories will give it chapters and tiles.
   Mouse: always shown; hover names a mark, a click jumps, dragging scrolls.
   Touch: shown while scrolling; grab it to scrub, letting go jumps.
@@ -18,7 +18,6 @@
 
   export interface StripState<M extends StripMark = StripMark> {
     marks: M[];
-    band: { top: number; height: number };
     current: number;
   }
 </script>
@@ -27,7 +26,7 @@
   import { onDestroy } from 'svelte';
 
   interface Props {
-    /** Read the marks and the visible band now. */
+    /** Read the marks now. */
     read: () => StripState<M>;
     /** The element that scrolls. */
     scroller: HTMLElement;
@@ -38,7 +37,7 @@
 
   let { read, scroller, version, onJump }: Props = $props();
 
-  let now = $state<StripState<M>>({ marks: [], band: { top: 0, height: 1 }, current: -1 });
+  let now = $state<StripState<M>>({ marks: [], current: -1 });
   /** Shown at all: two headings or more, and taller than two screens. */
   let enough = $state(false);
   /** How far the scroll bar takes from the right edge. */
@@ -232,11 +231,6 @@
     }}
   >
     <div class="track">
-      <div
-        class="band"
-        style:top="{now.band.top * 100}%"
-        style:height="{now.band.height * 100}%"
-      ></div>
       {#each now.marks as mark, i (i)}
         <div
           class="mark"
@@ -249,8 +243,17 @@
       {/each}
     </div>
     {#if named !== null && now.marks[named]}
-      <div class="label" class:bubble={scrubbing} style:top="{namedAt}px">
-        {now.marks[named]!.label}
+      {@const mark = now.marks[named]!}
+      <!-- Colored like its mark: the tag's color, or the accent for the current section. -->
+      <div
+        class="label"
+        class:bubble={scrubbing}
+        class:tagged={mark.tag !== undefined}
+        class:current={mark.tag === undefined && named === now.current}
+        data-tag={mark.tag?.toLowerCase()}
+        style:top="{namedAt}px"
+      >
+        {mark.label}
       </div>
     {/if}
   </div>
@@ -293,15 +296,6 @@
     background: color-mix(in srgb, var(--bg-muted) 85%, transparent);
   }
 
-  .band {
-    position: absolute;
-    right: 0;
-    left: 0;
-    min-height: 6px;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-  }
-
   .mark {
     position: absolute;
     right: 0;
@@ -339,6 +333,18 @@
     text-overflow: ellipsis;
     transform: translateY(-50%);
     pointer-events: none;
+  }
+
+  .label.tagged,
+  .label.current {
+    --label-color: var(--tag-color, var(--accent));
+    border-color: color-mix(in srgb, var(--label-color) 45%, var(--border));
+    background: color-mix(in srgb, var(--label-color) 14%, var(--bg));
+    color: var(--label-color);
+  }
+
+  .label.current {
+    --label-color: var(--accent);
   }
 
   /* Scrubbing: a bigger bubble, clear of the finger. */
