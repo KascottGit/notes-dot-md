@@ -536,15 +536,15 @@ describe('card colors', () => {
   const BOARD_TEXT =
     '<!-- notes.md:board -->\n\n# Todo\n\n## Report\n#school 📅 2026-01-02\n\nText #draft\n\n## Plain\nNo tags.\n';
 
-  it('replaces the first tag on the metadata line, keeping the date', () => {
+  it('adds the tag to the title, leaving tags in the body alone', () => {
     expect(setCardTag(BOARD_TEXT, { column: 0, card: 0 }, 'work')).toBe(
-      BOARD_TEXT.replace('#school 📅', '#work 📅'),
+      BOARD_TEXT.replace('## Report\n', '## Report #work\n'),
     );
   });
 
   it('adds a tag to a card without one', () => {
     expect(setCardTag(BOARD_TEXT, { column: 0, card: 1 }, 'home')).toBe(
-      BOARD_TEXT.replace('## Plain\nNo tags.', '## Plain\n#home\n\nNo tags.'),
+      BOARD_TEXT.replace('## Plain\n', '## Plain #home\n'),
     );
   });
 });
