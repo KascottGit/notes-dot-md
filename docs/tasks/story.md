@@ -36,11 +36,11 @@
 
 1. Format and creation: generalized parser, `story.ts` with unit tests (parsing, untitled tiles, moves across chapters and before the first one, insert tile/chapter, delete chapter). "Story" in the New menu and the list's icon, `type: 'story'`, opens in the text view for now.
 2. Story view: tiles reuse the board card editor, in one column 640–720px wide (full width on phones). Chapters are unboxed headings. Drag handles reorder tiles (also into another chapter) and chapters. Add the `+` and ⋯ menus, delete with Undo, and add harness scenes.
-3. Overview: tag colours on tiles, the tag filter chip row, "Titles only" (collapse every tile to its title, for reordering long stories on the phone) and a colour strip next to the scroll bar (each tile as a coloured mark; tap to jump).
+3. Overview: tag colours on tiles, the tag filter chip row, "Titles only" (collapse every tile to its title, for reordering long stories on the phone) and the overview strip from `docs/tasks/overview-strip.md` (build that first), with chapters as headings and each tile as a mark in its tag's colour.
 
 **Acceptance:**
 
 - Unit tests: a story round-trips byte for byte; moving a tile or chapter only moves its text block; boards parse exactly as before (existing tests pass unchanged).
-- By hand, iPhone and desktop: create a story, write three tiles, add a chapter, drag a tile into it and back, delete and undo, colour a tile with a new tag, filter by it, use "Titles only" and the colour strip. Open the file in the text view and check it reads in story order.
+- By hand, iPhone and desktop: create a story, write three tiles, add a chapter, drag a tile into it and back, delete and undo, colour a tile with a new tag, filter by it, use "Titles only" and the overview strip. Open the file in the text view and check it reads in story order.
 
 **Out of scope (later, ask first):** `.docx` import and export (Drive can convert Google Docs to and from markdown; to check), selecting several tiles to move together, font and font size preferences, more than one chapter level, a colour palette apart from tags.
