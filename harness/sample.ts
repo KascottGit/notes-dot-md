@@ -94,7 +94,7 @@ A tile with no title: just a beat.
 
 # Act three
 
-## The flood
+## The flood #climax
 #conflict The river meets the town halfway, a night early.
 
 ## The baker's map
@@ -122,7 +122,7 @@ const BOARD = `<!-- notes.md:board -->
 
 # Ongoing
 
-## Fix the shelf
+## Fix the shelf #diy
 #home
 
 A body with **bold** text.
@@ -148,7 +148,11 @@ export const sampleFiles: Partial<FakeFile>[] = [
     }),
   ),
   note('note', 'Weekend plan', 'general', KITCHEN_SINK, { 'tag.home': 'green' }),
-  note('board', 'Project board', 'school', BOARD, { type: 'board' }),
+  note('board', 'Project board', 'school', BOARD, {
+    type: 'board',
+    'tag.school': 'purple',
+    'tag.home': 'green',
+  }),
   note('story', 'The sliding town', 'ideas', STORY, {
     type: 'story',
     'tag.setup': 'teal',

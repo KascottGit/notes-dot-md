@@ -133,7 +133,7 @@
   let fadeIn = $state(false);
   let board = $state<Board>();
   let story = $state<Story>();
-  /** What to do with the tag made in the New tag dialog, besides saving it (a story tile's color). */
+  /** What to do with the tag made in the New tag dialog, besides saving it (a card's or tile's color). */
   let useNewTag: ((tag: string) => void) | null = null;
   /** The open note's first line is the board or story marker: it has a view of its own. */
   let layoutKind = $state<'board' | 'story' | null>(null);
@@ -1232,6 +1232,11 @@
           toast = { message, ...(undo ? { action: { label: 'Undo', run: undo } } : {}) };
         }}
         imagesFolder={images.folder}
+        tagColors={tags.colors}
+        onNewTag={(use) => {
+          useNewTag = use;
+          tags.adding = true;
+        }}
       />
     {/if}
     <div class="editor-box" class:hidden={!headerState || opening || layoutMode}>
@@ -1282,7 +1287,7 @@
   confirmLabel="Add"
   onSubmit={async (raw) => {
     const error = await tags.add(raw);
-    // A story tile's "New tag…": the tile takes the tag once it is saved.
+    // A card's or tile's "New tag…": it takes the tag once it is saved.
     if (!error) useNewTag?.(raw.trim().replace(/^#/, '').toLowerCase());
     return error;
   }}

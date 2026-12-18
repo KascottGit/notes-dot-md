@@ -31,16 +31,14 @@
     renameTile,
     setTileTag,
   } from '../editor/story';
-  import { savedTags, type TagColors } from '../store/tagColors';
+  import type { TagColors } from '../store/tagColors';
+  import ActionMenu, { colorCurrent, colorItems, type ActionItem } from './ActionMenu.svelte';
   import BoardCard from './BoardCard.svelte';
   import CardBody from './CardBody.svelte';
   import Chip from './Chip.svelte';
   import ChipRow from './ChipRow.svelte';
-  import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
-  import type { IconName } from './icons';
   import InlineName from './InlineName.svelte';
-  import Menu from './Menu.svelte';
   import OverviewStrip, { type StripMark, type StripState } from './OverviewStrip.svelte';
 
   interface Props {
@@ -214,8 +212,7 @@
 
   // ---------------------------------------------------------- Menus
 
-  /** `tag`: a saved tag, shown with a dot in its color in place of an icon. */
-  type MenuItem = { id: string; label: string; icon: IconName; tag?: string; run: () => void };
+  type MenuItem = ActionItem;
   /** The one open menu, shown under the button that opened it. */
   let menu = $state<{
     label: string;
@@ -284,8 +281,7 @@
   /** The menu item of a tile's color, its first tag (if saved). */
   function currentTag(key: string): string | undefined {
     const ref = refOf(key);
-    const tag = ref ? story.columns[ref.column]?.cards[ref.card]?.tags[0] : undefined;
-    return tag ? `tag:${tag.toLowerCase()}` : undefined;
+    return colorCurrent(ref ? story.columns[ref.column]?.cards[ref.card]?.tags[0] : undefined);
   }
 
   /** The tile's color: its first tag, picked from the saved tags, or a new one. */
@@ -295,21 +291,11 @@
       anchor,
       fromLeft: false,
       current: currentTag(key),
-      items: [
-        ...savedTags(tagColors).map((tag) => ({
-          id: `tag:${tag}`,
-          label: `#${tag}`,
-          icon: 'tag' as const,
-          tag,
-          run: () => colorTile(key, tag),
-        })),
-        {
-          id: 'new',
-          label: 'New tag…',
-          icon: 'plus',
-          run: () => onNewTag((tag) => colorTile(key, tag)),
-        },
-      ],
+      items: colorItems(
+        tagColors,
+        (tag) => colorTile(key, tag),
+        () => onNewTag((tag) => colorTile(key, tag)),
+      ),
     };
   }
 
@@ -827,26 +813,14 @@
           style:width="{spot.width}px"
           style:height="{spot.height}px"
         >
-          <Menu
+          <ActionMenu
             items={menu.items}
             label={menu.label}
             anchor={menu.anchor}
             current={menu.current}
             left={menu.fromLeft ? Math.min(0, spot.room - 216) : undefined}
-            onSelect={(item) => item.run()}
             onClose={() => (menu = null)}
-          >
-            {#snippet item(it)}
-              <span class="menu-item">
-                {#if it.tag}
-                  <span class="dot" data-tag={it.tag}></span>
-                {:else}
-                  <Icon name={it.icon} />
-                {/if}
-                {it.label}
-              </span>
-            {/snippet}
-          </Menu>
+          />
         </div>
       {/if}
     </div>
@@ -1009,22 +983,6 @@
 
   .menu-spot :global(.menu) {
     pointer-events: auto;
-  }
-
-  .menu-item {
-    display: inline-flex;
-    gap: 10px;
-    align-items: center;
-  }
-
-  /* A saved tag's color, where other items have their icon. */
-  .dot {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    margin: 0 3px;
-    border-radius: 50%;
-    background: var(--tag-color, var(--text-muted));
   }
 
   /* Lit up for a moment after a jump from the overview strip. */

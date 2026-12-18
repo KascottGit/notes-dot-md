@@ -3,9 +3,12 @@
   Looks like plain text until hovered or focused. Enter or leaving the field
   saves, Escape cancels. Always use this for renaming, never a dialog.
   With `wrap`, a long name wraps onto more lines instead of being cut off
-  (board card titles); it is still one line of text.
+  (board card titles); it is still one line of text. With `showTags`, its
+  `#tags` show in their colors until it is being edited.
 -->
 <script lang="ts">
+  import { findTags } from '../editor/tags';
+
   interface Props {
     value: string;
     /** For screen readers, e.g. "Note title". */
@@ -23,6 +26,8 @@
     allowEmpty?: boolean;
     /** Shown in the empty field. */
     placeholder?: string;
+    /** Show `#tags` in the name as tags, in their saved colors, while not editing it. */
+    showTags?: boolean;
   }
 
   let {
@@ -35,6 +40,7 @@
     wrap = false,
     allowEmpty = false,
     placeholder,
+    showTags = false,
   }: Props = $props();
 
   let input = $state<HTMLInputElement | HTMLTextAreaElement>();
@@ -90,6 +96,23 @@
   let draft = $state('');
   let editing = $state(false);
 
+  /** The name in pieces, each tag (`#` included) on its own; null when it has no tags. */
+  function tagParts(name: string): { text: string; tag?: string }[] | null {
+    const found = showTags ? findTags(name) : [];
+    if (found.length === 0) return null;
+    const parts: { text: string; tag?: string }[] = [];
+    let at = 0;
+    for (const { from, to } of found) {
+      if (from > at) parts.push({ text: name.slice(at, from) });
+      parts.push({ text: name.slice(from, to), tag: name.slice(from + 1, to).toLowerCase() });
+      at = to;
+    }
+    if (at < name.length) parts.push({ text: name.slice(at) });
+    return parts;
+  }
+
+  const parts = $derived(editing ? null : tagParts(readonly ? value : draft));
+
   // Show the current name, except while typing or while a rename is on its way.
   $effect(() => {
     const current = value;
@@ -132,13 +155,26 @@
   }
 </script>
 
+{#snippet tagged(pieces: { text: string; tag?: string }[])}
+  {#each pieces as piece, i (i)}{#if piece.tag}<span class="tag" data-tag={piece.tag}
+        >{piece.text}</span
+      >{:else}{piece.text}{/if}{/each}
+{/snippet}
+
 {#if readonly}
   <!-- Same box as the input, so editable and fixed names line up. -->
-  <span class="inline-name" class:wrap title={value}>{value}</span>
+  <span class="inline-name" class:wrap title={value}
+    >{#if parts}{@render tagged(parts)}{:else}{value}{/if}</span
+  >
 {:else if wrap}
+  {#if parts}
+    <!-- The name with its tags; the field lies under it until it is tapped. -->
+    <span class="inline-name wrap shown" aria-hidden="true">{@render tagged(parts)}</span>
+  {/if}
   <textarea
     bind:this={input}
     class="inline-name wrap"
+    class:under={parts !== null}
     rows="1"
     aria-label={label}
     {placeholder}
@@ -216,5 +252,23 @@
 
   textarea.inline-name {
     resize: none;
+  }
+
+  /* Holds its place for focusing, under the name shown with its tags. */
+  textarea.inline-name.under {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+  }
+
+  .tag {
+    padding: 0 0.35em;
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--tag-color, var(--accent)) 14%, transparent);
+    color: var(--tag-color, var(--accent));
+    font-family: var(--font-ui);
+    font-size: 0.85em;
+    font-weight: 500;
   }
 </style>

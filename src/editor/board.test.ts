@@ -32,6 +32,7 @@ import {
   replaceBody,
   setDueDate,
   visibleColumns,
+  setCardTag,
 } from './board';
 
 const SAMPLE = `<!-- notes.md:board -->
@@ -527,5 +528,22 @@ describe('cardKeys', () => {
     const before = keysOf(text, [], seq);
     const added = addCard(text, 0).text;
     expect(flat(keysOf(added, before, seq))).toEqual([['k0', 'k1', 'k2']]);
+  });
+});
+
+describe('card colors', () => {
+  const BOARD_TEXT =
+    '<!-- notes.md:board -->\n\n# Todo\n\n## Report\n#school 📅 2026-01-02\n\nText #draft\n\n## Plain\nNo tags.\n';
+
+  it('replaces the first tag on the metadata line, keeping the date', () => {
+    expect(setCardTag(BOARD_TEXT, { column: 0, card: 0 }, 'work')).toBe(
+      BOARD_TEXT.replace('#school 📅', '#work 📅'),
+    );
+  });
+
+  it('adds a tag to a card without one', () => {
+    expect(setCardTag(BOARD_TEXT, { column: 0, card: 1 }, 'home')).toBe(
+      BOARD_TEXT.replace('## Plain\nNo tags.', '## Plain\n#home\n\nNo tags.'),
+    );
   });
 });

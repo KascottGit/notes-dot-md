@@ -30,7 +30,7 @@
     onDelete: () => void;
     /** Open the card's image board; no images button without it (story tiles). */
     onAttach?: () => void;
-    /** Story tiles: a ⋯ button (in place of the hover delete) that opens the tile's menu under it. */
+    /** A ⋯ button (in place of the delete button) that opens the card's menu under it; on hover with a mouse. */
     onMore?: (anchor: HTMLElement) => void;
     /** What it is called in labels: "card" or "tile". */
     noun?: string;
@@ -137,6 +137,7 @@
           readonly={readOnly}
           allowEmpty={optionalTitle}
           placeholder={optionalTitle ? (collapsed ? `Untitled ${noun}` : 'Title') : undefined}
+          showTags
           wrap
           onCommit={onRename}
         />
@@ -164,7 +165,7 @@
         </span>
       {/if}
       {#if !readOnly && onMore}
-        <span class="more" bind:this={moreSpot}>
+        <span class="more reveal" bind:this={moreSpot}>
           <IconButton
             icon="more"
             label={`More for ${noun} ${card.title}`.trim()}
@@ -247,6 +248,7 @@
   }
 
   .title {
+    position: relative;
     flex: 1;
     min-width: 0;
     /* Lines the title up with the body text, which starts 3px in. */

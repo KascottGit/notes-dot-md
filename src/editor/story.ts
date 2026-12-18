@@ -10,8 +10,7 @@
  */
 import {
   cleanTitle,
-  firstTagSpan,
-  metaLineSpan,
+  setCardTag,
   removeCard,
   documentMarker,
   moveColumn,
@@ -20,7 +19,6 @@ import {
   type Board,
   type CardRef,
 } from './board';
-import { TAG_WORD } from './tags';
 
 export { STORY_MARKER };
 
@@ -159,27 +157,7 @@ export function deleteChapter(text: string, column: number): string {
   return text.slice(0, from) + text.slice(to);
 }
 
-/**
- * A tile's color is its first tag's color. Make `tag` (without `#`) the
- * tile's first tag: it replaces the tag that is first now, or, on a tile
- * with no tag, goes at the start of its metadata line, or on a line of its
- * own before the body. Only that tag's text changes.
- */
+/** Make `tag` the tile's first tag, which gives it its color (see `setCardTag`). */
 export function setTileTag(text: string, ref: CardRef, tag: string): string {
-  const tile = parseBoard(text).columns[ref.column]?.cards[ref.card];
-  const clean = tag.trim().replace(/^#/, '');
-  if (!tile || !TAG_WORD.test(`#${clean}`)) return text;
-  if (tile.tags[0]?.toLowerCase() === clean.toLowerCase()) return text;
-  const first = firstTagSpan(text, tile);
-  if (first) return text.slice(0, first.from) + `#${clean}` + text.slice(first.to);
-  const { from, to } = tile.body;
-  const meta = metaLineSpan(text.slice(from, to));
-  if (meta) return text.slice(0, from + meta.from) + `#${clean} ` + text.slice(from + meta.from);
-  if (from === to) {
-    // An empty body: the tag right after the heading line.
-    const lineEnd = text.indexOf('\n', tile.heading.to);
-    if (lineEnd === -1) return `${text}\n#${clean}\n`;
-    return text.slice(0, lineEnd + 1) + `#${clean}\n` + text.slice(lineEnd + 1);
-  }
-  return text.slice(0, from) + `#${clean}\n\n` + text.slice(from);
+  return setCardTag(text, ref, tag);
 }

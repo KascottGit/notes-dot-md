@@ -25,6 +25,7 @@
     joinAttachments,
     replaceBody,
     restoreCard,
+    setCardTag,
     deleteArchivedCard,
     setAttachments,
     setDueDate,
@@ -40,6 +41,8 @@
   import type { Editor } from '../editor/setup';
   import { drive } from '../drive/appDrive';
   import { setTrashed } from '../drive/notes';
+  import type { TagColors } from '../store/tagColors';
+  import ActionMenu, { colorCurrent, colorItems, type ActionItem } from './ActionMenu.svelte';
   import ArchiveDialog from './ArchiveDialog.svelte';
   import AttachmentsDialog from './AttachmentsDialog.svelte';
   import BoardCard from './BoardCard.svelte';
@@ -49,6 +52,7 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
+  import OverviewStrip, { type StripMark, type StripState } from './OverviewStrip.svelte';
   import { uploadImageFile } from './images';
   import { errorText } from './messages';
   import Toast from './Toast.svelte';
@@ -64,9 +68,23 @@
     noteId: string;
     /** The Drive folder card images go to (created when first needed). */
     imagesFolder: () => Promise<string>;
+    /** The board's saved tags and their colors (its Tags list). */
+    tagColors: TagColors;
+    /** Ask for a new tag (saved with a color); `use` gets it once it is saved. */
+    onNewTag: (use: (tag: string) => void) => void;
   }
 
-  let { text, readOnly, noteId, onEdit, onSave, onToast, imagesFolder }: Props = $props();
+  let {
+    text,
+    readOnly,
+    noteId,
+    onEdit,
+    onSave,
+    onToast,
+    imagesFolder,
+    tagColors,
+    onNewTag,
+  }: Props = $props();
 
   const board = $derived(parseBoard(text));
   const columns = $derived(visibleColumns(board));
@@ -773,192 +791,348 @@
   }
 
   onDestroy(() => clearTimeout(litTimer));
+
+  // ---------------------------------------------------------- Card menu and colors
+
+  /** A card's ⋯ menu (or its Color… menu), placed under its button. */
+  let menu = $state<{
+    label: string;
+    items: ActionItem[];
+    anchor: HTMLElement;
+    rect: DOMRect;
+    current?: string | undefined;
+  } | null>(null);
+
+  function openMenu(label: string, anchor: HTMLElement, items: ActionItem[], current?: string) {
+    menu =
+      menu?.anchor === anchor && label === menu.label
+        ? null
+        : { label, items, anchor, rect: anchor.getBoundingClientRect(), current };
+  }
+
+  function cardMenu(ref: CardRef, anchor: HTMLElement) {
+    const id = cardKey[ref.column]?.[ref.card]?.key;
+    openMenu('Card', anchor, [
+      ...(id
+        ? [{ id: 'color', label: 'Color…', icon: 'tag' as const, run: () => colorMenu(id, anchor) }]
+        : []),
+      { id: 'delete', label: 'Delete card', icon: 'trash', run: () => remove(ref) },
+    ]);
+  }
+
+  /** The card's color: its first tag, picked from the saved tags, or a new one. */
+  function colorMenu(id: string, anchor: HTMLElement) {
+    const ref = refOf(id);
+    const first = ref ? board.columns[ref.column]?.cards[ref.card]?.tags[0] : undefined;
+    openMenu(
+      'Color',
+      anchor,
+      colorItems(
+        tagColors,
+        (tag) => colorCard(id, tag),
+        () => onNewTag((tag) => colorCard(id, tag)),
+      ),
+      colorCurrent(first),
+    );
+  }
+
+  /** Give the card (by key, as cards may move meanwhile) a tag as its first one: its color. */
+  function colorCard(id: string, tag: string) {
+    const ref = refOf(id);
+    if (!ref) return;
+    const next = setCardTag(text, ref, tag);
+    if (next === text) return;
+    onEdit(next);
+    onSave();
+  }
+
+  // ---------------------------------------------------------- Overview strip
+
+  /** A column (`card` -1) or a card on the strip. */
+  type BoardMark = StripMark & { column: number; card: number };
+
+  /** Changes whenever what shows may have changed, for the strip to read it again. */
+  let versionCount = 0;
+  const stripVersion = $derived.by(() => {
+    void text;
+    void tagFilter;
+    return ++versionCount;
+  });
+
+  /**
+   * Phones, where the columns are stacked: columns as headings and each shown
+   * card as a mark in its first tag's color. On desktop the board doesn't
+   * scroll down, so the strip doesn't show.
+   */
+  function readOverview(): StripState<BoardMark> {
+    if (!root) return { marks: [], current: -1 };
+    const base = root.getBoundingClientRect().top - root.scrollTop;
+    const height = Math.max(root.scrollHeight, 1);
+    const line = root.scrollTop + 40;
+    const marks: BoardMark[] = [];
+    let current = -1;
+    for (const colEl of columnEls()) {
+      const column = Number(colEl.dataset.column);
+      const items: [HTMLElement, number][] = [[colEl, -1]];
+      for (const el of colEl.querySelectorAll<HTMLElement>('article[data-card]')) {
+        items.push([el, Number(el.dataset.card)]);
+      }
+      for (const [el, card] of items) {
+        const y = el.getBoundingClientRect().top - base;
+        const at = { top: y / height, column, card };
+        if (card < 0) {
+          marks.push({ ...at, level: 1, label: board.columns[column]?.title || 'Untitled' });
+        } else {
+          const c = board.columns[column]?.cards[card];
+          if (!c) continue;
+          const tag = c.tags[0];
+          marks.push({
+            ...at,
+            level: 2,
+            label: c.title || 'Untitled',
+            ...(tag === undefined ? {} : { tag }),
+          });
+        }
+        if (y <= line) current = marks.length - 1;
+      }
+    }
+    return { marks, current };
+  }
+
+  function jumpToMark(mark: BoardMark) {
+    if (mark.card < 0) {
+      const column = board.columns[mark.column];
+      if (column) jumpTo({ level: 1, text: column.title || 'Untitled', from: mark.column });
+      return;
+    }
+    const el = root?.querySelector<HTMLElement>(
+      `[data-column="${mark.column}"] article[data-card="${mark.card}"]`,
+    );
+    if (!el || !root) return;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.animate(
+        [
+          { boxShadow: '0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent)' },
+          { boxShadow: '0 0 0 3px transparent' },
+        ],
+        { duration: LIT_MS, easing: 'ease-out' },
+      );
+    }
+  }
 </script>
 
-<div class="board" bind:this={root} data-scroll>
-  {#if tags.length > 0}
-    <div class="filter">
-      <ChipRow label="Filter cards by tag" scroll center>
-        <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
-        {#each tags as t (t.tag.toLowerCase())}
-          {@const active = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
-          <Chip
-            label={`#${t.tag}`}
-            tag={t.tag}
-            count={t.count}
-            {active}
-            title={active ? 'Show all cards' : `Only cards with #${t.tag}`}
-            onclick={() => (tagFilter = active ? null : t.tag)}
-          />
-        {/each}
-      </ChipRow>
+<svelte:window onresize={() => (menu = null)} />
+
+<div class="board-box">
+  <div class="board" bind:this={root} data-scroll onscrollcapture={() => (menu = null)}>
+    {#if tags.length > 0}
+      <div class="filter">
+        <ChipRow label="Filter cards by tag" scroll center>
+          <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
+          {#each tags as t (t.tag.toLowerCase())}
+            {@const active = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
+            <Chip
+              label={`#${t.tag}`}
+              tag={t.tag}
+              count={t.count}
+              {active}
+              title={active ? 'Show all cards' : `Only cards with #${t.tag}`}
+              onclick={() => (tagFilter = active ? null : t.tag)}
+            />
+          {/each}
+        </ChipRow>
+      </div>
+    {/if}
+    {#if board.intro.to > board.intro.from}
+      <div class="intro">
+        <CardBody
+          text={slice(board.intro)}
+          {readOnly}
+          onChange={(t) => editPart({ kind: 'intro' }, t)}
+          onFocus={(e) => focused(e, { kind: 'intro' })}
+          onDestroyed={destroyed}
+          {onSave}
+        />
+      </div>
+    {/if}
+
+    <div class="columns" data-scroll bind:this={columnsEl}>
+      {#each columns as { column, index: ci } (`${ci}:${column.title}`)}
+        {@const count = column.cards.filter(shown).length}
+        <section
+          class="column"
+          class:dragging={dragging?.kind === 'column' && dragging.column === ci}
+          class:jumped={lit === ci}
+          data-column={ci}
+          aria-label={column.title}
+        >
+          <!-- Tap the title to rename; press and hold (or drag with a mouse) to move the column. -->
+          <header
+            class="column-head reveal-host"
+            class:movable={!readOnly}
+            class:editing={editingColumn === ci}
+            role="presentation"
+            onpointerdown={(e) => {
+              const el = e.currentTarget.parentElement;
+              if (editingColumn === ci || !el || (e.target as Element).closest('button')) return;
+              startPress(e, { kind: 'column', column: ci }, el, () => editColumnTitle(ci));
+            }}
+            onmousedown={(e) => {
+              // After a tap, the browser's own mousedown must not take focus away from the title.
+              if (!(e.target as Element).closest('input, button')) e.preventDefault();
+            }}
+          >
+            <div
+              class="column-title"
+              onfocusin={() => (editingColumn = ci)}
+              onfocusout={() => (editingColumn = null)}
+            >
+              <InlineName
+                bind:this={columnNames[ci]}
+                value={column.title}
+                label="Column title"
+                readonly={readOnly}
+                onCommit={(title) => renameCol(ci, title)}
+              />
+            </div>
+            <span
+              class="count"
+              title={tagFilter ? `${count} of ${column.cards.length} cards shown` : undefined}
+              >{count}</span
+            >
+            {#if !readOnly}
+              <span class="column-delete reveal">
+                <IconButton
+                  icon="trash"
+                  label={`Delete column ${column.title}`}
+                  title="Delete column"
+                  onclick={() => removeColumn(ci)}
+                />
+              </span>
+            {/if}
+          </header>
+          <div class="cards" data-cards data-scroll>
+            {#if column.intro.to > column.intro.from}
+              <div class="column-intro">
+                <CardBody
+                  text={slice(column.intro)}
+                  {readOnly}
+                  onChange={(t) => editPart({ kind: 'columnIntro', column: ci }, t)}
+                  onFocus={(e) => focused(e, { kind: 'columnIntro', column: ci })}
+                  onDestroyed={destroyed}
+                  {onSave}
+                />
+              </div>
+            {/if}
+            {#each column.cards as card, i (cardKey[ci]?.[i]?.key ?? `${ci}:${i}`)}
+              {@const ref = { column: ci, card: i }}
+              {@const part = { kind: 'card' as const, key: cardKey[ci]?.[i]?.key ?? '' }}
+              {#if shown(card)}
+                <BoardCard
+                  {card}
+                  index={i}
+                  body={splitAttachments(slice(card.body)).text}
+                  done={ci === doneColumnIndex(board)}
+                  {readOnly}
+                  dragging={dragging?.kind === 'card' &&
+                    dragging.ref.column === ci &&
+                    dragging.ref.card === i}
+                  focusTitle={newCardKey === key(ref)}
+                  onBody={(t) => editPart(part, joinAttachments(t, card.attachments))}
+                  onRename={(title) => rename(ref, title)}
+                  onTitleDone={() => {
+                    if (newCardKey === key(ref)) newCardKey = null;
+                  }}
+                  onDelete={() => remove(ref)}
+                  onMore={(anchor) => cardMenu(ref, anchor)}
+                  colorTag={card.tags[0]}
+                  onAttach={() => openImages(ref)}
+                  toDone={ci === doneColumnIndex(board)
+                    ? null
+                    : {
+                        title: board.columns[doneColumnIndex(board)]?.title ?? '',
+                        run: () => moveToDone(ref),
+                      }}
+                  onPress={(e, el, onTap) => startPress(e, { kind: 'card', ref }, el, onTap)}
+                  onFocus={(e) => focused(e, part)}
+                  onDestroyed={destroyed}
+                  {onSave}
+                />
+              {/if}
+            {/each}
+          </div>
+          {#if !readOnly}
+            <button class="add" onclick={() => void newCard(ci)}>
+              <Icon name="plus" size={18} />
+              Add card
+            </button>
+          {/if}
+        </section>
+      {/each}
+      <div class="board-end">
+        {#if !readOnly}
+          <button class="add-column" onclick={() => void newColumn()}>
+            <Icon name="plus" size={18} />
+            Add column
+          </button>
+        {:else if columns.length === 0}
+          <p class="empty">No columns yet.</p>
+        {/if}
+        {#if archived.length > 0}
+          <button
+            class="add-column"
+            onclick={() => {
+              archiveToast = null;
+              archiveOpen = true;
+            }}
+          >
+            <Icon name="archive" size={18} />
+            Archive ({archived.length})
+          </button>
+        {/if}
+      </div>
     </div>
+
+    {#if indicator}
+      <div
+        class="drop"
+        style:left="{indicator.left}px"
+        style:top="{indicator.top}px"
+        style:width="{indicator.width}px"
+        style:height="{indicator.height}px"
+      ></div>
+    {/if}
+    <input
+      bind:this={dateInput}
+      class="date"
+      type="date"
+      tabindex="-1"
+      aria-label="Due date"
+      onchange={onDatePicked}
+    />
+  </div>
+  {#if root}
+    <!-- The board's shape beside the scroll bar on phones (SPEC "Overview strip"); it only reads. -->
+    <OverviewStrip read={readOverview} scroller={root} version={stripVersion} onJump={jumpToMark} />
   {/if}
-  {#if board.intro.to > board.intro.from}
-    <div class="intro">
-      <CardBody
-        text={slice(board.intro)}
-        {readOnly}
-        onChange={(t) => editPart({ kind: 'intro' }, t)}
-        onFocus={(e) => focused(e, { kind: 'intro' })}
-        onDestroyed={destroyed}
-        {onSave}
+  {#if menu}
+    <div
+      class="menu-spot"
+      style:top="{menu.rect.top}px"
+      style:left="{menu.rect.left}px"
+      style:width="{menu.rect.width}px"
+      style:height="{menu.rect.height}px"
+    >
+      <ActionMenu
+        items={menu.items}
+        label={menu.label}
+        anchor={menu.anchor}
+        current={menu.current}
+        onClose={() => (menu = null)}
       />
     </div>
   {/if}
-
-  <div class="columns" data-scroll bind:this={columnsEl}>
-    {#each columns as { column, index: ci } (`${ci}:${column.title}`)}
-      {@const count = column.cards.filter(shown).length}
-      <section
-        class="column"
-        class:dragging={dragging?.kind === 'column' && dragging.column === ci}
-        class:jumped={lit === ci}
-        data-column={ci}
-        aria-label={column.title}
-      >
-        <!-- Tap the title to rename; press and hold (or drag with a mouse) to move the column. -->
-        <header
-          class="column-head reveal-host"
-          class:movable={!readOnly}
-          class:editing={editingColumn === ci}
-          role="presentation"
-          onpointerdown={(e) => {
-            const el = e.currentTarget.parentElement;
-            if (editingColumn === ci || !el || (e.target as Element).closest('button')) return;
-            startPress(e, { kind: 'column', column: ci }, el, () => editColumnTitle(ci));
-          }}
-          onmousedown={(e) => {
-            // After a tap, the browser's own mousedown must not take focus away from the title.
-            if (!(e.target as Element).closest('input, button')) e.preventDefault();
-          }}
-        >
-          <div
-            class="column-title"
-            onfocusin={() => (editingColumn = ci)}
-            onfocusout={() => (editingColumn = null)}
-          >
-            <InlineName
-              bind:this={columnNames[ci]}
-              value={column.title}
-              label="Column title"
-              readonly={readOnly}
-              onCommit={(title) => renameCol(ci, title)}
-            />
-          </div>
-          <span
-            class="count"
-            title={tagFilter ? `${count} of ${column.cards.length} cards shown` : undefined}
-            >{count}</span
-          >
-          {#if !readOnly}
-            <span class="column-delete reveal">
-              <IconButton
-                icon="trash"
-                label={`Delete column ${column.title}`}
-                title="Delete column"
-                onclick={() => removeColumn(ci)}
-              />
-            </span>
-          {/if}
-        </header>
-        <div class="cards" data-cards data-scroll>
-          {#if column.intro.to > column.intro.from}
-            <div class="column-intro">
-              <CardBody
-                text={slice(column.intro)}
-                {readOnly}
-                onChange={(t) => editPart({ kind: 'columnIntro', column: ci }, t)}
-                onFocus={(e) => focused(e, { kind: 'columnIntro', column: ci })}
-                onDestroyed={destroyed}
-                {onSave}
-              />
-            </div>
-          {/if}
-          {#each column.cards as card, i (cardKey[ci]?.[i]?.key ?? `${ci}:${i}`)}
-            {@const ref = { column: ci, card: i }}
-            {@const part = { kind: 'card' as const, key: cardKey[ci]?.[i]?.key ?? '' }}
-            {#if shown(card)}
-              <BoardCard
-                {card}
-                index={i}
-                body={splitAttachments(slice(card.body)).text}
-                done={ci === doneColumnIndex(board)}
-                {readOnly}
-                dragging={dragging?.kind === 'card' &&
-                  dragging.ref.column === ci &&
-                  dragging.ref.card === i}
-                focusTitle={newCardKey === key(ref)}
-                onBody={(t) => editPart(part, joinAttachments(t, card.attachments))}
-                onRename={(title) => rename(ref, title)}
-                onTitleDone={() => {
-                  if (newCardKey === key(ref)) newCardKey = null;
-                }}
-                onDelete={() => remove(ref)}
-                onAttach={() => openImages(ref)}
-                toDone={ci === doneColumnIndex(board)
-                  ? null
-                  : {
-                      title: board.columns[doneColumnIndex(board)]?.title ?? '',
-                      run: () => moveToDone(ref),
-                    }}
-                onPress={(e, el, onTap) => startPress(e, { kind: 'card', ref }, el, onTap)}
-                onFocus={(e) => focused(e, part)}
-                onDestroyed={destroyed}
-                {onSave}
-              />
-            {/if}
-          {/each}
-        </div>
-        {#if !readOnly}
-          <button class="add" onclick={() => void newCard(ci)}>
-            <Icon name="plus" size={18} />
-            Add card
-          </button>
-        {/if}
-      </section>
-    {/each}
-    <div class="board-end">
-      {#if !readOnly}
-        <button class="add-column" onclick={() => void newColumn()}>
-          <Icon name="plus" size={18} />
-          Add column
-        </button>
-      {:else if columns.length === 0}
-        <p class="empty">No columns yet.</p>
-      {/if}
-      {#if archived.length > 0}
-        <button
-          class="add-column"
-          onclick={() => {
-            archiveToast = null;
-            archiveOpen = true;
-          }}
-        >
-          <Icon name="archive" size={18} />
-          Archive ({archived.length})
-        </button>
-      {/if}
-    </div>
-  </div>
-
-  {#if indicator}
-    <div
-      class="drop"
-      style:left="{indicator.left}px"
-      style:top="{indicator.top}px"
-      style:width="{indicator.width}px"
-      style:height="{indicator.height}px"
-    ></div>
-  {/if}
-  <input
-    bind:this={dateInput}
-    class="date"
-    type="date"
-    tabindex="-1"
-    aria-label="Due date"
-    onchange={onDatePicked}
-  />
 </div>
 
 <ArchiveDialog
@@ -1009,6 +1183,26 @@
 </AttachmentsDialog>
 
 <style>
+  /* Holds the overview strip beside the scroller. */
+  .board-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* Under a card's ⋯ button; fixed, as the columns scroll on their own. */
+  .menu-spot {
+    position: fixed;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .menu-spot :global(.menu) {
+    pointer-events: auto;
+  }
+
   .board {
     position: relative;
     display: flex;
