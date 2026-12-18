@@ -823,6 +823,23 @@ export async function setTrashed(drive: DriveClient, id: string, trashed: boolea
 }
 
 /**
+ * A new note with its text, and the type and preview line that any save of
+ * that text sets (imports, SPEC "Import from the device").
+ */
+export async function createNoteFromText(
+  drive: DriveClient,
+  folderId: string,
+  title: string,
+  text: string,
+): Promise<Note> {
+  const preview = documentPreview(text, title);
+  return createNote(drive, folderId, title, text, {
+    ...typeProperties(text),
+    ...(preview ? { preview } : {}),
+  });
+}
+
+/**
  * A new note made with its images (SPEC "Word import and export"): created
  * with the text without them, then each image uploaded with the new note as
  * its owner, then saved once with them in. An image that fails to upload is
@@ -840,12 +857,7 @@ export async function createNoteWithImages(
   uploads: ((owner: string) => Promise<string>)[],
 ): Promise<{ note: Note; text: string; leftOut: number }> {
   const bare = text(uploads.map(() => null));
-  // The type and the preview line, as any save of the text sets them.
-  const preview = documentPreview(bare, title);
-  const note = await createNote(drive, folderId, title, bare, {
-    ...typeProperties(bare),
-    ...(preview ? { preview } : {}),
-  });
+  const note = await createNoteFromText(drive, folderId, title, bare);
   if (uploads.length === 0) return { note, text: bare, leftOut: 0 };
   const ids: (string | null)[] = [];
   for (const upload of uploads) {

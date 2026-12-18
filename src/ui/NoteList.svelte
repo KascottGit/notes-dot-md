@@ -52,6 +52,10 @@
     onNew: (kind: NoteKind) => void;
     /** "Import Word file…" in the New menu. */
     onImportWord: () => void;
+    /** "Import files…" in the New menu. */
+    onImportFiles: () => void;
+    /** "Import folder…" in the New menu, where the browser can pick folders. */
+    onImportFolder?: () => void;
     onSelectCategory: (id: string | null) => void;
     onSort: (sort: SortOrder) => void;
     onTypeFilter: (kind: TypeFilter) => void;
@@ -83,6 +87,8 @@
     onOpen,
     onNew,
     onImportWord,
+    onImportFiles,
+    onImportFolder,
     onSelectCategory,
     onSort,
     onTypeFilter,
@@ -109,10 +115,14 @@
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
   /** What the New button can make. */
-  const NEW_ITEMS = [
+  const NEW_ITEMS = $derived([
     ...(['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] })),
+    { id: 'files', label: 'Import files…', icon: 'fileImport' } as const,
+    ...(onImportFolder
+      ? [{ id: 'folder', label: 'Import folder…', icon: 'folderImport' } as const]
+      : []),
     { id: 'word', label: 'Import Word file…', icon: 'fileWord' } as const,
-  ];
+  ]);
   let newOpen = $state(false);
   let newButton = $state<HTMLButtonElement>();
 
@@ -420,7 +430,12 @@
           items={NEW_ITEMS}
           label="New"
           anchor={newButton}
-          onSelect={(item) => (item.id === 'word' ? onImportWord() : onNew(item.id))}
+          onSelect={(item) => {
+            if (item.id === 'word') onImportWord();
+            else if (item.id === 'files') onImportFiles();
+            else if (item.id === 'folder') onImportFolder?.();
+            else onNew(item.id);
+          }}
           onClose={() => (newOpen = false)}
         >
           {#snippet item(it)}

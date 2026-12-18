@@ -19,6 +19,9 @@ export const ICONS = {
     '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   /** A document: export as Word. */
+  fileImport: '<path d="M6.5 3.5h8l4 4v13h-12zM14.5 3.5v4h4M12 17.5v-6M9.5 14l2.5-2.5 2.5 2.5"/>',
+  folderImport:
+    '<path d="M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM12 17v-6M9.5 13.5L12 11l2.5 2.5"/>',
   fileWord: '<path d="M6.5 3.5h8l4 4v13h-12zM14.5 3.5v4h4M9 12l1.2 5 1.8-4 1.8 4 1.2-5"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 16l4-4-4-4M19 12H9"/>',

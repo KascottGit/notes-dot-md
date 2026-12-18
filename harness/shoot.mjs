@@ -119,7 +119,7 @@ try {
               const docx =
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
               const file = new File([new Uint8Array(bytes)], name, {
-                type: name.endsWith('.docx') ? docx : '',
+                type: name.endsWith('.docx') ? docx : name.endsWith('.md') ? 'text/markdown' : '',
               });
               const data = new DataTransfer();
               data.items.add(file);
@@ -145,7 +145,7 @@ try {
           );
         }
         if (values.word) {
-          await page.locator('input[type=file][accept*=docx]').setInputFiles(values.word);
+          await page.locator('input[type=file][accept^=".docx"]').setInputFiles(values.word);
           await page.getByRole('dialog').waitFor({ timeout: 5000 });
         }
         for (const label of values.click) {

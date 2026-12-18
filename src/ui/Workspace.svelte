@@ -86,6 +86,7 @@
   import { createRecentlyDeleted } from './recentlyDeleted.svelte';
   import { createSavedTags } from './savedTags.svelte';
   import { createWordImport, IMPORT_KINDS, WORD_ACCEPT } from './wordImport.svelte';
+  import { canPickFolders, createFileImport, IMPORT_ACCEPT } from './fileImport.svelte';
 
   interface Props {
     account: Account | null;
@@ -404,6 +405,37 @@
       await openNote(note);
     },
     remove: (note) => void deleteNote(note),
+    toast: (t) => (toast = t),
+  });
+
+  /** The New menu's "Import files…" and "Import folder…" pickers. */
+  let filesPicker = $state<HTMLInputElement>();
+  let folderPicker = $state<HTMLInputElement>();
+
+  const fileImport = createFileImport({
+    drive,
+    rootId: () => folders?.rootId ?? null,
+    folderId: () => (folders ? (selectedCategory ?? folders.defaultId) : null),
+    categories: () => categories,
+    namesIn: (id) => notes.filter((n) => n.folderId === id).map((n) => n.name),
+    addedCategory(category) {
+      categories = sortCategories([...categories, category], folders?.defaultId ?? null);
+    },
+    removedCategory(id) {
+      categories = categories.filter((c) => c.id !== id);
+      if (selectedCategory === id) selectedCategory = null;
+    },
+    added(note, text) {
+      notes = [...notes.filter((n) => n.id !== note.id), note];
+      createdHere.add(note.id);
+      if (text !== undefined) remember(note, text);
+    },
+    async removing(gone) {
+      for (const note of gone) await closeDeleted(note);
+      const ids = new Set(gone.map((n) => n.id));
+      notes = notes.filter((n) => !ids.has(n.id));
+    },
+    wordFile: (file) => void wordImport.picked(file),
     toast: (t) => (toast = t),
   });
 
@@ -1058,9 +1090,12 @@
     }
   }
 
-  /** Move a note to the Drive trash, with Undo. */
-  async function deleteNote(note: Note) {
-    // The note's text, to find its images: from memory or the editor, else read later.
+  /**
+   * Stop showing a note that is going to the trash: drop it from memory, stop
+   * opening it, or save and close it. Returns its text (to find its images),
+   * from memory or the editor, else null (read later).
+   */
+  async function closeDeleted(note: Note): Promise<string | null> {
     let text = recent.get(note.id)?.text ?? null;
     recent.delete(note.id);
     if (opening?.id === note.id) {
@@ -1080,6 +1115,12 @@
       clearStash();
       view = 'list';
     }
+    return text;
+  }
+
+  /** Move a note to the Drive trash, with Undo. */
+  async function deleteNote(note: Note) {
+    const text = await closeDeleted(note);
     notes = notes.filter((n) => n.id !== note.id);
     try {
       await trashNote(drive, note.id);
@@ -1160,11 +1201,52 @@
   }}
 />
 
-<!-- A Word file dropped anywhere is imported (SPEC "Import a Word file"); capture: before the editor. -->
-<svelte:window ondragovercapture={wordImport.dragOver} ondropcapture={wordImport.drop} />
+<input
+  bind:this={filesPicker}
+  class="picker"
+  type="file"
+  accept={IMPORT_ACCEPT}
+  multiple
+  tabindex="-1"
+  onchange={(e) => {
+    const files = [...(e.currentTarget.files ?? [])];
+    e.currentTarget.value = '';
+    if (files.length) fileImport.picked(files);
+  }}
+/>
+<input
+  bind:this={folderPicker}
+  class="picker"
+  type="file"
+  webkitdirectory
+  tabindex="-1"
+  onchange={(e) => {
+    const files = [...(e.currentTarget.files ?? [])];
+    e.currentTarget.value = '';
+    if (files.length) fileImport.picked(files);
+  }}
+/>
 
-{#if wordImport.dragging}
-  <div class="drop-word" aria-hidden="true"><p>Drop to import the Word file</p></div>
+<!--
+  Files dropped anywhere are imported, before the editor sees them (capture):
+  a Word file (SPEC "Import a Word file"), markdown and text files and folders
+  (SPEC "Import from the device").
+-->
+<svelte:window
+  ondragovercapture={(e) => {
+    wordImport.dragOver(e);
+    fileImport.dragOver(e);
+  }}
+  ondropcapture={(e) => {
+    wordImport.drop(e);
+    fileImport.drop(e);
+  }}
+/>
+
+{#if wordImport.dragging || fileImport.dragging}
+  <div class="drop-import" aria-hidden="true">
+    <p>{wordImport.dragging ? 'Drop to import the Word file' : 'Drop to import as notes'}</p>
+  </div>
 {/if}
 
 <div class="workspace" data-view={view} class:animate class:collapsed={sidebarCollapsed}>
@@ -1187,6 +1269,8 @@
       onOpen={(note) => openNote(note, false, true)}
       onNew={(kind) => newNote(kind)}
       onImportWord={() => wordPicker?.click()}
+      onImportFiles={() => filesPicker?.click()}
+      onImportFolder={canPickFolders() ? () => folderPicker?.click() : undefined}
       onSelectCategory={(id) => (selectedCategory = id)}
       onSort={selectSort}
       onTypeFilter={selectTypeFilter}
@@ -1421,7 +1505,7 @@
 
 <style>
   /* Shown while a Word file is dragged over the page; the drop goes through it. */
-  .drop-word {
+  .drop-import {
     position: fixed;
     inset: 8px;
     /* Above the list's and board's drag ghosts. */
@@ -1434,7 +1518,7 @@
     pointer-events: none;
   }
 
-  .drop-word p {
+  .drop-import p {
     margin: 0;
     color: var(--text);
     font-family: var(--font-ui);

@@ -33,7 +33,7 @@ Read the one file your task is about, not all of them. `grep -n '^#' docs/spec/*
 | --- | --- |
 | [`docs/spec/drive.md`](docs/spec/drive.md) | Storage layout, sign-in and tokens, autosave, conflicts, merging |
 | [`docs/spec/editor.md`](docs/spec/editor.md) | Live preview rules, tables, paste, images in notes, find, outline; format bar buttons and shortcuts |
-| [`docs/spec/notes.md`](docs/spec/notes.md) | List, search, sorting, opening and creating notes, pins, deleting; tags; export and copy |
+| [`docs/spec/notes.md`](docs/spec/notes.md) | List, search, sorting, opening and creating notes, pins, deleting; tags; export and copy; importing files, folders and Word files |
 | [`docs/spec/board.md`](docs/spec/board.md) | File format, board view, card images |
 | [`docs/spec/story.md`](docs/spec/story.md) | Stories: tiles and chapters, file format |
 | [`docs/spec/mobile.md`](docs/spec/mobile.md) | Phone layout, keyboard, touch |
@@ -69,11 +69,6 @@ Open questions:
 
 Open work, roughly in priority order. When an item is done, describe it in the section it belongs to (`docs/spec/`) and remove it here.
 
-- [ ] **Import from the device**: bring markdown files from the phone or computer into the app.
-  - **How:** the New menu gets "Import files…" (a file picker for `.md`, `.markdown` and `.txt`, several at once; on iPhone it opens the Files app, iCloud included) and, where the browser can pick folders (desktop Chromium, Firefox, Safari; not iPhone), "Import folder…". Dropping such files on the note list does the same.
-  - **Each file becomes a note** with its text exactly as it is (golden rule 1), titled after the file name without the extension (sanitized, ` (2)` on clashes like any note), in the selected category (General under "All notes"). A file whose first line is the board marker becomes a board. Its preview line and board mark are set when it is created.
-  - **Folders** (e.g. an Obsidian vault): each top-level subfolder becomes a category (an existing one with the same name, any case, is used); files in deeper folders go into their top-level folder's category; files at the folder's root go to the selected category. Hidden folders (`.obsidian`, `.git`) and other files (images, PDFs) are skipped, so relative image links in imported notes won't show; `[[wiki links]]` stay plain text.
-  - **Progress and undo:** a toast counts "Importing 12 of 40…", then says "Imported 40 notes" with Undo, which moves them all to the Drive trash (new categories too, if empty). Files are created a few at a time; one that fails is reported by name, the rest carry on. Files over 1 MB are skipped and named.
 - [ ] **Import a Trello board**: in Trello, Menu → Print, export and share → Export as JSON; pick that `.json` file with "Import files…" (recognized by its contents) to make a board note in the selected category, titled with the board's name. It is converted once; nothing stays linked to Trello.
   - Open lists, in Trello's order → `# ` columns; open cards, in order → `## ` cards.
   - Card description → the card body (its `#` / `##` headings moved down to `###`, as for any card body).

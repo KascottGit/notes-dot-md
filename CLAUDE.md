@@ -54,10 +54,11 @@ src/
   store/noteList.ts      list filtering, search results, sorting
   store/route.ts         the note in the URL
   store/tagColors.ts     each document's saved tags and their colors (app properties)
+  store/fileImport.ts    importing markdown files and folders: the plan and creating the notes
   ui/                    Svelte components
   ui/Workspace.svelte    ties them together: the list, the open note (open, create, save), the URL
   ui/savedTags.svelte.ts, recentlyDeleted.svelte.ts, noteSearch.svelte.ts, categoryActions.ts, noteImages.ts,
-  ui/wordImport.svelte.ts
+  ui/wordImport.svelte.ts, fileImport.svelte.ts
                          parts of Workspace, each with a small host interface to what it needs from there
   ui/messages.ts         toast type, error text
   ui/keyboardFit.ts      fitting the app above the iPhone keyboard
