@@ -340,6 +340,8 @@
         <span
           class="heading"
           class:top={mixedLevels && h.level === topLevel}
+          class:tagged={h.tag !== undefined && h.id !== outlineCurrent}
+          data-tag={h.tag?.toLowerCase()}
           style:padding-left="{(h.level - topLevel) * 16}px"
           title={h.text}>{h.text}</span
         >
@@ -379,6 +381,11 @@
 
   .heading.top {
     font-weight: 600;
+  }
+
+  /* A heading with a #tag in its tag's color, as in the overview strip; the current one stays the accent. */
+  .heading.tagged {
+    color: var(--tag-color, inherit);
   }
 
   /* A board column's number of cards, as in its header. */
