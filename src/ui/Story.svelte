@@ -328,6 +328,7 @@
     item: Item;
     el: HTMLElement;
     ghost: HTMLElement;
+    dx: number;
     dy: number;
     x: number;
     y: number;
@@ -367,8 +368,7 @@
     if (drag) {
       drag.x = event.clientX;
       drag.y = event.clientY;
-      const left = drag.el.getBoundingClientRect().left;
-      drag.ghost.style.transform = `translate(${left}px, ${drag.y - drag.dy}px)`;
+      drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px)`;
       updateDrop();
       return;
     }
@@ -424,7 +424,7 @@
     });
     document.body.appendChild(ghost);
     dragging = item;
-    drag = { item, el, ghost, dy: y - rect.top, x, y, frame: 0 };
+    drag = { item, el, ghost, dx: x - rect.left, dy: y - rect.top, x, y, frame: 0 };
     document.getSelection()?.removeAllRanges();
     navigator.vibrate?.(10);
     updateDrop();
