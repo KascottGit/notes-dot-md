@@ -11,8 +11,8 @@
     addCard,
     addColumn,
     archiveCard,
-    boardTags,
     cardKeys,
+    filterTags,
     deleteColumn,
     doneColumnIndex,
     hasTag,
@@ -93,14 +93,7 @@
 
   /** Show only cards with this tag (without `#`); null shows all. */
   let tagFilter = $state<string | null>(null);
-  const tags = $derived.by(() => {
-    const found = boardTags(board);
-    // Keep the chosen tag in the row (at 0) until it is cleared, so it can be.
-    if (tagFilter && !found.some((t) => t.tag.toLowerCase() === tagFilter!.toLowerCase())) {
-      found.unshift({ tag: tagFilter, count: 0 });
-    }
-    return found;
-  });
+  const tags = $derived(filterTags(board, Object.keys(tagColors), tagFilter));
   const shown = (card: Board['columns'][number]['cards'][number]) =>
     !tagFilter || hasTag(card, tagFilter);
 
@@ -941,6 +934,14 @@
               onclick={() => (tagFilter = active ? null : t.tag)}
             />
           {/each}
+          {#if !readOnly}
+            <Chip
+              label="+ Tag"
+              variant="add"
+              ariaLabel="New tag"
+              onclick={() => onNewTag(() => {})}
+            />
+          {/if}
         </ChipRow>
       </div>
     {/if}

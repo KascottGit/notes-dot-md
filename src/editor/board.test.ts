@@ -33,6 +33,7 @@ import {
   setDueDate,
   visibleColumns,
   setCardTag,
+  filterTags,
 } from './board';
 
 const SAMPLE = `<!-- notes.md:board -->
@@ -545,5 +546,24 @@ describe('card colors', () => {
     expect(setCardTag(BOARD_TEXT, { column: 0, card: 1 }, 'home')).toBe(
       BOARD_TEXT.replace('## Plain\nNo tags.', '## Plain\n#home\n\nNo tags.'),
     );
+  });
+});
+
+describe('the tag filter row', () => {
+  const text = '<!-- notes.md:board -->\n\n# Todo\n\n## A\n#b #a\n\n## B #a\n';
+  const board = parseBoard(text);
+
+  it('lists used tags first, then saved tags no card uses, at 0', () => {
+    expect(filterTags(board, ['zz', 'a', 'mid'], null)).toEqual([
+      { tag: 'a', count: 2 },
+      { tag: 'b', count: 1 },
+      { tag: 'mid', count: 0 },
+      { tag: 'zz', count: 0 },
+    ]);
+  });
+
+  it('keeps the chosen tag first while nothing has it', () => {
+    expect(filterTags(board, [], 'gone')[0]).toEqual({ tag: 'gone', count: 0 });
+    expect(filterTags(board, ['gone'], 'gone').filter((t) => t.tag === 'gone')).toHaveLength(1);
   });
 });

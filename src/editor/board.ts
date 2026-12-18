@@ -331,6 +331,25 @@ export function boardTags(board: Board): { tag: string; count: number }[] {
   return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/**
+ * The tag filter row's tags: those the cards use (most used first), then the
+ * saved tags no card uses yet (A–Z, count 0), so a tag just added shows. The
+ * chosen tag stays first while nothing has it, so it can be cleared.
+ */
+export function filterTags(
+  board: Board,
+  saved: readonly string[],
+  chosen: string | null,
+): { tag: string; count: number }[] {
+  const found = boardTags(board);
+  const has = (tag: string) => found.some((t) => t.tag.toLowerCase() === tag.toLowerCase());
+  for (const tag of [...saved].sort((a, b) => a.localeCompare(b))) {
+    if (!has(tag)) found.push({ tag, count: 0 });
+  }
+  if (chosen && !has(chosen)) found.unshift({ tag: chosen, count: 0 });
+  return found;
+}
+
 /** The columns the board view shows (all but Archive), with their index in `board.columns`. */
 export function visibleColumns(board: Board): { column: BoardColumn; index: number }[] {
   return board.columns

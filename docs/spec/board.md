@@ -84,7 +84,7 @@ A board file opens in its own view, not the note editor, with the rules below. T
 - **Showing images:** Drive images are not public, so the app downloads each one through the Drive API with the user's token and shows it from memory (kept for the session).
 
 **Filter by tag**
-- When cards use `#tags` (in the title or body, not in code), a centered row of chips above the columns shows "All cards" and each tag with how many cards have it, most used first. Choosing a tag shows only the cards that have it (any case); choosing it again or "All cards" shows all. Column counts show the cards shown.
+- When cards use `#tags` (in the title or body, not in code), a centered row of chips above the columns shows "All cards" and each tag with how many cards have it, most used first, then the board's saved tags that no card uses yet (with 0), and last a "+ Tag" chip (not on read-only boards) that opens the New tag dialog and saves the tag with the next free color. Choosing a tag shows only the cards that have it (any case); choosing it again or "All cards" shows all. Column counts show the cards shown.
 - The filter is not saved; it resets when the board is opened again.
 - A card added while filtering gets the tag as its first line, so it doesn't vanish.
 - Drag and drop still works while filtering: a card dropped between shown cards lands between them in the file, with hidden cards kept in place.

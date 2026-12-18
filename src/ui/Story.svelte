@@ -8,8 +8,8 @@
   import { onDestroy, tick } from 'svelte';
   import type { StateCommand } from '@codemirror/state';
   import {
-    boardTags,
     cardKeys,
+    filterTags,
     hasTag,
     moveCard,
     replaceBody,
@@ -80,14 +80,7 @@
 
   /** Show only tiles with this tag (without `#`); null shows all. Not saved. */
   let tagFilter = $state<string | null>(null);
-  const tags = $derived.by(() => {
-    const found = boardTags(story);
-    // Keep the chosen tag in the row until it is cleared, so it can be.
-    if (tagFilter && !found.some((t) => t.tag.toLowerCase() === tagFilter!.toLowerCase())) {
-      found.unshift({ tag: tagFilter, count: 0 });
-    }
-    return found;
-  });
+  const tags = $derived(filterTags(story, Object.keys(tagColors), tagFilter));
   const shown = (tile: Tile) => !tagFilter || hasTag(tile, tagFilter);
 
   /** Every tile collapsed to its title row, for reordering a long story. Not saved. */
@@ -677,6 +670,14 @@
                 onclick={() => (tagFilter = on ? null : t.tag)}
               />
             {/each}
+            {#if !readOnly}
+              <Chip
+                label="+ Tag"
+                variant="add"
+                ariaLabel="New tag"
+                onclick={() => onNewTag(() => {})}
+              />
+            {/if}
           </ChipRow>
         </div>
       {/if}
