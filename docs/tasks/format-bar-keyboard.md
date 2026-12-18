@@ -17,9 +17,9 @@
 5. **Safe area:** with the keyboard open the bar sits on it; with a hardware keyboard (no on-screen keyboard) it sits at the bottom of the screen and needs `env(safe-area-inset-bottom)` padding for the home indicator. `keyboardFit` sets `data-keyboard` on the shell while it has fitted to an on-screen keyboard; the bar takes the safe-area padding only without it. Nothing else in `keyboardFit` changes.
 6. **Toasts** sit above the bar while it shows (the bar's height as a CSS variable, set on the shell under the same `:has()` rule), so Undo stays tappable. The phone New button is on the list, not the note, so it is not affected.
 7. **The caret is never under the bar:** the note scroller ends where the bar begins (the bar is in the flow), so `reveal()` and CodeMirror's own scrolling already keep the caret above it. If a test on the iPhone shows otherwise, fix it in `reveal()`'s box, not with extra padding.
-9. **Desktop under 900px** (a narrow Chromium window) follows the same rule: the bar shows while the cursor is in the text. No pointer-type check, so the rule stays one width.
+8. **Desktop under 900px** (a narrow Chromium window) follows the same rule: the bar shows while the cursor is in the text. No pointer-type check, so the rule stays one width.
 
-8. **Board drags stay as they are** (owner decision, 2026-12-18): after a drag on a phone no text has the cursor, so the bar is hidden; no toast is added for drags and the bar doesn't linger.
+9. **Board drags stay as they are** (owner decision, 2026-12-18): after a drag on a phone no text has the cursor, so the bar is hidden; no toast is added for drags and the bar doesn't linger.
 
 **Acceptance:**
 
