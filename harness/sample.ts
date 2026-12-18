@@ -130,7 +130,6 @@ A body with **bold** text.
 # Done
 
 ## Book tickets
-#travel #train #budget #summer #family #paperwork
 
 # Archive
 

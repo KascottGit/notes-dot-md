@@ -22,8 +22,9 @@ describe('tags', () => {
 });
 
 describe('withoutTags', () => {
-  it('leaves out tags with the space after them, and lines of only tags', () => {
-    expect(withoutTags('Plan #school today\n#a #b\nEnd #c')).toBe('Plan today\nEnd ');
-    expect(withoutTags('No tags here')).toBe('No tags here');
+  it('leaves out tags and the space after each', () => {
+    expect(withoutTags('#a Plan #school today #b')).toBe('Plan today');
+    expect(withoutTags('#a #b')).toBe('');
+    expect(withoutTags('Issue #12 and a#b')).toBe('Issue #12 and a#b');
   });
 });

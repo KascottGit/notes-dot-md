@@ -21,26 +21,13 @@ export function findTags(text: string): { from: number; to: number }[] {
   }));
 }
 
-/**
- * Text as shown with hidden tag names: each tag and the space after it left
- * out, and lines that held only tags dropped. For showing only, never saved.
- */
-export function withoutTags(text: string): string {
-  const lines: string[] = [];
-  for (const line of text.split('\n')) {
-    const found = findTags(line);
-    if (found.length === 0) {
-      lines.push(line);
-      continue;
-    }
-    let rest = '';
-    let at = 0;
-    for (const { from, to } of found) {
-      rest += line.slice(at, from);
-      at = line[to] === ' ' ? to + 1 : to;
-    }
-    rest += line.slice(at);
-    if (rest.trim() !== '') lines.push(rest);
+/** A one-line name without its tags (and the space after each), as card and tile titles show it. */
+export function withoutTags(name: string): string {
+  let rest = '';
+  let at = 0;
+  for (const { from, to } of findTags(name)) {
+    rest += name.slice(at, from);
+    at = name[to] === ' ' ? to + 1 : to;
   }
-  return lines.join('\n');
+  return (rest + name.slice(at)).trimEnd();
 }
