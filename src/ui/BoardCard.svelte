@@ -122,6 +122,7 @@
     <div
       class="title-row"
       class:editing
+      style:--hover-growth={`${hoverGrowth}px`}
       role="presentation"
       onpointerdown={(e) => {
         if (!editing && el && !(e.target as Element).closest('button')) onPress(e, el, editTitle);
@@ -148,10 +149,11 @@
           placeholder={optionalTitle ? (collapsed ? `Untitled ${noun}` : 'Title') : undefined}
           hideTags
           wrap
+          lineClip={37}
           onCommit={onRename}
         />
       </div>
-      <span class="side" style:--hover-growth={`${hoverGrowth}px`}>
+      <span class="side">
         {#if card.tasks.total > 0}
           <span
             class="progress"
@@ -320,11 +322,12 @@
   }
 
   /*
-   * With a mouse, delete shows on hover: it opens up at the end of the row, so
-   * the task count moves aside instead of being covered, and the title keeps its
-   * width (the buttons cover the end of its first line instead of rewrapping
-   * it): the negative margin takes back what the buttons add. Touch screens
-   * always show it.
+   * With a mouse, the buttons show on hover: they open up at the end of the
+   * row, the task count moves aside, and the title keeps its width and line
+   * breaks: the negative margin takes back what the buttons add, and the title
+   * lines beside them end early with an ellipsis (InlineName lineClip). While
+   * the title is being typed, they go away so it shows whole. Touch screens
+   * always show them.
    */
   @media (hover: hover) and (pointer: fine) {
     .card:hover :global(.cm-placeholder) {
@@ -336,20 +339,26 @@
       transition: padding-right 120ms ease;
     }
 
-    .card:hover .progress {
-      padding-right: 2px;
-    }
-
     .side {
-      position: relative;
-      /* Covers the title's first line only (its padding, 7px + 2px, and one line), not the next. */
-      background: linear-gradient(var(--bg), var(--bg)) top / 100% calc(9px + 1.0625rem * 1.3)
-        no-repeat;
       transition: margin-left 120ms ease;
     }
 
-    .card:hover .side {
+    .card:hover .title-row:not(.editing) .progress {
+      padding-right: 2px;
+    }
+
+    .card:hover .title-row:not(.editing) .side {
       margin-left: calc(-1 * var(--hover-growth));
+    }
+
+    /* From where the buttons start to past the title field's own padding, plus a small gap. */
+    .card:hover .title-row:not(.editing) {
+      --line-clip: max(0px, calc(var(--hover-growth) - 13px));
+    }
+
+    .title-row.editing .reveal {
+      width: 0;
+      opacity: 0;
     }
   }
 </style>

@@ -4,7 +4,10 @@
   saves, Escape cancels. Always use this for renaming, never a dialog.
   With `wrap`, a long name wraps onto more lines instead of being cut off
   (board card titles); it is still one line of text. With `hideTags`, its
-  `#tags` are left out until it is being edited.
+  `#tags` are left out until it is being edited. With `lineClip` (and
+  `wrap`), the name shows line by line as it wraps at full width, and the
+  lines near its top can be cut short with an ellipsis, each on its own, to
+  make room for buttons over its end (a parent sets `--line-clip`).
 -->
 <script lang="ts">
   import { findTags, withoutTags } from '../editor/tags';
@@ -28,6 +31,12 @@
     placeholder?: string;
     /** Leave the name's `#tags` (and the space after each) out while not editing it. */
     hideTags?: boolean;
+    /**
+     * With `wrap`: the lines that start less than this many px below the field's
+     * top end `--line-clip` (a parent's CSS width, default 0) early, with an
+     * ellipsis, while not editing; the lines keep their breaks.
+     */
+    lineClip?: number;
   }
 
   let {
@@ -41,6 +50,7 @@
     allowEmpty = false,
     placeholder,
     hideTags = false,
+    lineClip,
   }: Props = $props();
 
   let input = $state<HTMLInputElement | HTMLTextAreaElement>();
@@ -102,6 +112,62 @@
     return !hideTags || editing || findTags(name).length === 0 ? null : withoutTags(name);
   });
 
+  /** The text shown line by line (lineClip), or null when the field shows itself. */
+  const clipped = $derived.by(() => {
+    if (lineClip === undefined || !wrap || editing) return null;
+    const text = shown ?? (readonly ? value : draft);
+    return text === '' ? null : text;
+  });
+
+  /** The name as it wraps at full width (a hidden copy), measured into lines. */
+  let mirror = $state<HTMLElement>();
+  let lines = $state<{ text: string; clip: boolean }[]>([]);
+
+  function measure() {
+    const node = mirror?.firstChild;
+    if (!mirror || !(node instanceof Text) || lineClip === undefined) {
+      lines = [];
+      return;
+    }
+    const top = mirror.getBoundingClientRect().top;
+    const range = document.createRange();
+    const found: { text: string; clip: boolean }[] = [];
+    let start = 0;
+    let lineTop: number | null = null;
+    const end = (at: number) => {
+      if (lineTop !== null)
+        found.push({ text: node.data.slice(start, at).trim(), clip: lineTop - top < lineClip });
+    };
+    // Each character's box (whole code points, so emoji stay whole); a lower one starts a line.
+    for (const m of node.data.matchAll(/./gsu)) {
+      range.setStart(node, m.index);
+      range.setEnd(node, m.index + m[0].length);
+      const box = range.getClientRects()[0];
+      if (!box || box.width === 0) continue;
+      if (lineTop === null || box.top > lineTop + box.height / 2) {
+        end(m.index);
+        start = m.index;
+        lineTop = box.top;
+      }
+    }
+    end(node.data.length);
+    lines = found;
+  }
+
+  $effect(() => {
+    void clipped;
+    const el = mirror;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    document.fonts.addEventListener('loadingdone', measure);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', measure);
+    };
+  });
+
   // Show the current name, except while typing or while a rename is on its way.
   $effect(() => {
     const current = value;
@@ -144,18 +210,40 @@
   }
 </script>
 
-{#if readonly}
+{#snippet byLine(text: string)}
+  <!-- The same text twice in one spot: a hidden copy that wraps (measured), and its lines. -->
+  <span class="by-line">
+    <span class="inline-name wrap mirror" aria-hidden="true" bind:this={mirror}>{text}</span>
+    <span
+      class="inline-name wrap lines"
+      title={readonly ? value : undefined}
+      aria-hidden={!readonly}
+    >
+      {#if lines.length === 0}{text}{:else}{#each lines as line, i (i)}<span
+            class="line"
+            class:clip={line.clip}>{line.text}</span
+          >{/each}{/if}
+    </span>
+  </span>
+{/snippet}
+
+{#if readonly && clipped !== null}
+  {@render byLine(clipped)}
+{:else if readonly}
   <!-- Same box as the input, so editable and fixed names line up. -->
   <span class="inline-name" class:wrap title={value}>{shown ?? value}</span>
 {:else if wrap}
-  {#if shown !== null}
+  {#if clipped !== null}
+    <!-- The name line by line; the field lies under it until it is tapped. -->
+    {@render byLine(clipped)}
+  {:else if shown !== null}
     <!-- The name without its tags; the field lies under it until it is tapped. -->
     <span class="inline-name wrap shown" aria-hidden="true">{shown}</span>
   {/if}
   <textarea
     bind:this={input}
     class="inline-name wrap"
-    class:under={shown !== null}
+    class:under={clipped !== null || shown !== null}
     rows="1"
     aria-label={label}
     {placeholder}
@@ -233,6 +321,31 @@
 
   textarea.inline-name {
     resize: none;
+  }
+
+  /* lineClip: the copy and the lines in one grid cell, so they have the same width. */
+  .by-line {
+    display: grid;
+  }
+
+  .by-line > .inline-name {
+    grid-area: 1 / 1;
+  }
+
+  .mirror {
+    visibility: hidden;
+  }
+
+  .line {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .line.clip {
+    padding-right: var(--line-clip, 0px);
+    transition: padding-right 120ms ease;
   }
 
   /* Always selectable, also inside a drag handle that turns selection off (board cards). */

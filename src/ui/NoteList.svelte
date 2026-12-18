@@ -840,6 +840,25 @@
     background: inherit;
   }
 
+  /*
+   * With a mouse, the title and preview lines (beside pin and delete) end early
+   * on hover, with an ellipsis, so the buttons never cover them.
+   */
+  @media (hover: hover) and (pointer: fine) {
+    .title,
+    .preview {
+      transition: padding-right 120ms ease;
+    }
+
+    .row:has(.hover-actions):hover .title,
+    .row:has(.hover-actions):hover .preview,
+    .row:has(.hover-actions:focus-within) .title,
+    .row:has(.hover-actions:focus-within) .preview {
+      /* The buttons (88px, 2px from the edge) less the item's own 12px padding, plus a gap. */
+      padding-right: 82px;
+    }
+  }
+
   .title {
     overflow: hidden;
     font-weight: 500;
