@@ -19,6 +19,10 @@
     busy?: boolean;
     /** Wrap long names onto more lines instead of cutting them off. */
     wrap?: boolean;
+    /** An empty name is a name too (a story tile with no title); else emptying it cancels. */
+    allowEmpty?: boolean;
+    /** Shown in the empty field. */
+    placeholder?: string;
   }
 
   let {
@@ -29,6 +33,8 @@
     onDone,
     busy = $bindable(false),
     wrap = false,
+    allowEmpty = false,
+    placeholder,
   }: Props = $props();
 
   let input = $state<HTMLInputElement | HTMLTextAreaElement>();
@@ -98,7 +104,7 @@
 
   async function commit() {
     const next = draft.trim();
-    if (!next || next === value) {
+    if ((!next && !allowEmpty) || next === value) {
       editing = false;
       draft = value;
       return;
@@ -135,6 +141,7 @@
     class="inline-name wrap"
     rows="1"
     aria-label={label}
+    {placeholder}
     bind:value={draft}
     readonly={busy}
     enterkeyhint="done"
@@ -152,6 +159,7 @@
     bind:this={input}
     class="inline-name"
     aria-label={label}
+    {placeholder}
     title={draft}
     bind:value={draft}
     readonly={busy}

@@ -1,0 +1,812 @@
+<!--
+  Story view (SPEC "Story view"): the note's markdown shown as one column of
+  tiles, split by chapter headings. The file stays one markdown string; every
+  edit, drag or rename changes only its own lines and goes out through onEdit.
+  Tiles are board cards (BoardCard); the text helpers are in editor/story.ts.
+-->
+<script lang="ts">
+  import { onDestroy, tick } from 'svelte';
+  import type { StateCommand } from '@codemirror/state';
+  import {
+    cardKeys,
+    moveCard,
+    replaceBody,
+    type CardRef,
+    type KeyedCard,
+    type Span,
+  } from '../editor/board';
+  import type { Heading, Outline } from '../editor/outline';
+  import type { Editor } from '../editor/setup';
+  import {
+    deleteChapter,
+    deleteTile,
+    insertChapter,
+    insertTile,
+    moveChapter,
+    parseStory,
+    renameChapter,
+    renameTile,
+  } from '../editor/story';
+  import BoardCard from './BoardCard.svelte';
+  import CardBody from './CardBody.svelte';
+  import Icon from './Icon.svelte';
+  import IconButton from './IconButton.svelte';
+  import type { IconName } from './icons';
+  import InlineName from './InlineName.svelte';
+  import Menu from './Menu.svelte';
+
+  interface Props {
+    text: string;
+    readOnly: boolean;
+    /** The new text of the whole file. */
+    onEdit: (text: string) => void;
+    onSave: () => void;
+    onToast: (message: string, undo?: () => void) => void;
+  }
+
+  let { text, readOnly, onEdit, onSave, onToast }: Props = $props();
+
+  const story = $derived(parseStory(text));
+  const chapters = $derived(story.columns.slice(1));
+
+  /** A key per tile that stays with it when tiles around it come or go (see `cardKeys`). */
+  let lastKeys: KeyedCard[][] = [];
+  let keyCount = 0;
+  const tileKey = $derived.by(() => {
+    lastKeys = cardKeys(story, lastKeys, () => `tile${keyCount++}`);
+    return lastKeys;
+  });
+
+  /** Where the tile with this key is now. */
+  function refOf(key: string): CardRef | null {
+    for (const [column, tiles] of tileKey.entries()) {
+      const card = tiles.findIndex((t) => t.key === key);
+      if (card >= 0) return { column, card };
+    }
+    return null;
+  }
+
+  /** Which text an editor edits: the story intro, a chapter intro or a tile body (by key). */
+  type Part =
+    { kind: 'intro' } | { kind: 'chapterIntro'; column: number } | { kind: 'tile'; key: string };
+
+  function spanOf(part: Part): Span | null {
+    if (part.kind === 'intro') return story.intro;
+    if (part.kind === 'chapterIntro') return story.columns[part.column]?.intro ?? null;
+    const ref = refOf(part.key);
+    return ref ? (story.columns[ref.column]?.cards[ref.card]?.body ?? null) : null;
+  }
+
+  const slice = (span: Span) => text.slice(span.from, span.to);
+
+  function editPart(part: Part, body: string) {
+    const span = spanOf(part);
+    if (span) onEdit(replaceBody(text, span, body));
+  }
+
+  /** A change from a button or a drag: into the file and saved, with Undo when asked. */
+  function change(next: string, message?: string, undoNote?: string) {
+    if (next === text) return;
+    const before = text;
+    onEdit(next);
+    onSave();
+    if (message) {
+      onToast(message, () => {
+        if (text === next) {
+          onEdit(before);
+          onSave();
+        } else onToast(undoNote ?? 'The story changed since, so this can’t be undone here.');
+      });
+    }
+  }
+
+  // ---------------------------------------------------------- Focus and toolbar
+
+  let active: { editor: Editor; part: Part } | null = null;
+
+  /** Run a format bar command in the tile that has (or last had) the cursor. */
+  export function run(command: StateCommand) {
+    active?.editor.run(command);
+  }
+
+  function focused(editor: Editor, part: Part) {
+    active = { editor, part };
+  }
+
+  function destroyed(editor: Editor) {
+    if (active?.editor === editor) active = null;
+  }
+
+  // ---------------------------------------------------------- Tiles and chapters
+
+  /** A new tile whose title gets the cursor. */
+  let newTile = $state<string | null>(null);
+  const placeKey = (ref: CardRef) => `${ref.column}:${ref.card}`;
+
+  async function addTile(column: number, after: number) {
+    const added = insertTile(text, column, after);
+    if (added.tile.card < 0) return;
+    change(added.text);
+    await tick();
+    newTile = placeKey(added.tile);
+  }
+
+  let chapterNames = $state<Record<number, InlineName | undefined>>({});
+  /** The chapter whose title is being edited. */
+  let editingChapter = $state<number | null>(null);
+
+  /** Focus right away, inside the tap, so phones open the keyboard. */
+  function editChapterTitle(column: number) {
+    if (readOnly) return;
+    editingChapter = column;
+    chapterNames[column]?.focus();
+  }
+
+  async function addChapter(column: number, after: number) {
+    const added = insertChapter(text, column, after);
+    if (added.chapter < 0) return;
+    change(added.text);
+    await tick();
+    editChapterTitle(added.chapter);
+  }
+
+  async function renameTileAt(ref: CardRef, title: string) {
+    change(renameTile(text, ref, title));
+  }
+
+  async function renameChapterAt(column: number, title: string) {
+    change(renameChapter(text, column, title));
+  }
+
+  function removeTile(ref: CardRef) {
+    change(deleteTile(text, ref), 'Tile deleted');
+  }
+
+  function removeChapter(column: number) {
+    const title = story.columns[column]?.title ?? '';
+    change(deleteChapter(text, column), `Chapter "${title}" deleted, its tiles kept`);
+  }
+
+  // ---------------------------------------------------------- Menus
+
+  type MenuItem = { id: string; label: string; icon: IconName; run: () => void };
+  /** The one open menu, shown under the button that opened it. */
+  let menu = $state<{
+    label: string;
+    items: MenuItem[];
+    anchor: HTMLElement;
+    /** Opens to the right of its button (the `+`), else lined up on its right edge (⋯). */
+    fromLeft: boolean;
+  } | null>(null);
+  let stackEl = $state<HTMLDivElement>();
+  const spot = $derived.by(() => {
+    if (!menu || !stackEl) return null;
+    const a = menu.anchor.getBoundingClientRect();
+    const s = stackEl.getBoundingClientRect();
+    const left = a.left - s.left;
+    // `room`: from the button's left edge to the column's right edge, less its padding.
+    return {
+      top: a.top - s.top,
+      left,
+      width: a.width,
+      height: a.height,
+      room: s.width - 16 - left,
+    };
+  });
+
+  function openMenu(label: string, anchor: HTMLElement, items: MenuItem[], fromLeft = false) {
+    menu = menu?.anchor === anchor ? null : { label, items, anchor, fromLeft };
+  }
+
+  /** The `+` after a tile (or in an empty chapter): a new tile or chapter right there. */
+  function plusMenu(column: number, after: number, anchor: HTMLElement) {
+    openMenu(
+      'Add',
+      anchor,
+      [
+        { id: 'tile', label: 'Tile', icon: 'plus', run: () => void addTile(column, after) },
+        {
+          id: 'chapter',
+          label: 'Chapter',
+          icon: 'text',
+          run: () => void addChapter(column, after),
+        },
+      ],
+      true,
+    );
+  }
+
+  function tileMenu(ref: CardRef, anchor: HTMLElement) {
+    openMenu('Tile', anchor, [
+      { id: 'delete', label: 'Delete tile', icon: 'trash', run: () => removeTile(ref) },
+    ]);
+  }
+
+  function chapterMenu(column: number, anchor: HTMLElement) {
+    openMenu('Chapter', anchor, [
+      { id: 'delete', label: 'Delete chapter', icon: 'trash', run: () => removeChapter(column) },
+    ]);
+  }
+
+  /** The buttons menus open under, by place. */
+  let spots = $state<Record<string, HTMLElement | undefined>>({});
+
+  // ---------------------------------------------------------- Drag and drop
+
+  type Item = { kind: 'tile'; ref: CardRef } | { kind: 'chapter'; column: number };
+
+  let root = $state<HTMLDivElement>();
+  let press: {
+    item: Item;
+    el: HTMLElement;
+    pointerId: number;
+    x: number;
+    y: number;
+    touch: boolean;
+    timer: ReturnType<typeof setTimeout> | null;
+    onTap?: () => void;
+  } | null = null;
+  let drag: {
+    item: Item;
+    el: HTMLElement;
+    ghost: HTMLElement;
+    dy: number;
+    x: number;
+    y: number;
+    frame: number;
+  } | null = null;
+  /** Tile: chapter and place among its other tiles. Chapter: `to` for moveChapter. */
+  let drop: CardRef | null = null;
+  let dragging = $state<Item | null>(null);
+  let indicator = $state<{ left: number; top: number; width: number } | null>(null);
+
+  const HOLD_MS = 300;
+  const SLOP = 8;
+
+  function startPress(event: PointerEvent, item: Item, el: HTMLElement, onTap?: () => void) {
+    if (readOnly || event.button !== 0 || press || drag) return;
+    const touch = event.pointerType !== 'mouse';
+    if (!touch) event.preventDefault(); // No text selection while dragging.
+    press = {
+      item,
+      el,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      touch,
+      timer: null,
+      onTap,
+    };
+    if (touch) press.timer = setTimeout(() => press && beginDrag(press.x, press.y), HOLD_MS);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('touchmove', blockScroll, { passive: false });
+    window.addEventListener('keydown', onKeydown);
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    if (drag) {
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      const left = drag.el.getBoundingClientRect().left;
+      drag.ghost.style.transform = `translate(${left}px, ${drag.y - drag.dy}px)`;
+      updateDrop();
+      return;
+    }
+    if (!press || event.pointerId !== press.pointerId) return;
+    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+    if (press.touch) {
+      if (moved > SLOP) cancel(); // A scroll, not a hold.
+    } else if (moved > 5) {
+      beginDrag(press.x, press.y);
+      onPointerMove(event);
+    }
+  }
+
+  function onPointerUp(event: PointerEvent) {
+    if (drag) {
+      finishDrag();
+      return;
+    }
+    const tap = press && event.pointerId === press.pointerId ? press.onTap : undefined;
+    cancel();
+    tap?.();
+  }
+
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') cancel();
+  }
+
+  /** Once a drag runs, the page must not scroll under the finger. */
+  function blockScroll(event: TouchEvent) {
+    if (drag && event.cancelable) event.preventDefault();
+  }
+
+  function beginDrag(x: number, y: number) {
+    if (!press || !root) return;
+    const { item, el } = press;
+    if (press.timer) clearTimeout(press.timer);
+    press = null;
+    menu = null;
+    const rect = el.getBoundingClientRect();
+    const ghost = el.cloneNode(true) as HTMLElement;
+    ghost.classList.add('ghost');
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      width: `${rect.width}px`,
+      height: `${Math.min(rect.height, 240)}px`,
+      overflow: 'hidden',
+      margin: '0',
+      zIndex: '1000',
+      pointerEvents: 'none',
+      transform: `translate(${rect.left}px, ${rect.top}px)`,
+    });
+    document.body.appendChild(ghost);
+    dragging = item;
+    drag = { item, el, ghost, dy: y - rect.top, x, y, frame: 0 };
+    document.getSelection()?.removeAllRanges();
+    navigator.vibrate?.(10);
+    updateDrop();
+    drag.frame = requestAnimationFrame(autoScroll);
+  }
+
+  /** Tiles and chapter headings, top to bottom, with where each is. */
+  function slots(): { el: HTMLElement; column: number; card: number }[] {
+    if (!root) return [];
+    return [...root.querySelectorAll<HTMLElement>('[data-slot]')].map((el) => ({
+      el,
+      column: Number(el.dataset.column),
+      card: Number(el.dataset.card ?? -1),
+    }));
+  }
+
+  function updateDrop() {
+    if (!drag || !stackEl) return;
+    const { y, item } = drag;
+    const box = stackEl.getBoundingClientRect();
+    const all = slots();
+    let next: (typeof all)[number] | undefined;
+    let last: (typeof all)[number] | undefined;
+    if (item.kind === 'tile') {
+      // Before the first tile or heading whose middle is below the pointer.
+      const others = all.filter((s) => s.el !== drag!.el);
+      next = others.find((s) => {
+        const r = s.el.getBoundingClientRect();
+        return y < r.top + r.height / 2;
+      });
+      last = others.at(-1);
+      const from = item.ref;
+      let target: CardRef;
+      if (!next) {
+        const column = story.columns.length - 1;
+        target = { column, card: story.columns[column]!.cards.length };
+      } else if (next.card >= 0) {
+        target = { column: next.column, card: next.card };
+      } else {
+        // Before a chapter heading: the end of the chapter before it.
+        const column = next.column - 1;
+        target = { column, card: story.columns[column]!.cards.length };
+      }
+      if (from.column === target.column && target.card > from.card) target.card--;
+      drop = target;
+    } else {
+      const heads = all.filter((s) => s.card < 0 && s.el !== drag!.el);
+      next = heads.find((s) => {
+        const r = s.el.getBoundingClientRect();
+        return y < r.top + r.height / 2;
+      });
+      last = all.at(-1);
+      const from = item.column;
+      const to = next ? (next.column > from ? next.column - 1 : next.column) : chapters.length;
+      drop = { column: to, card: -1 };
+    }
+    const top = next
+      ? next.el.getBoundingClientRect().top - 5
+      : (last?.el.getBoundingClientRect().bottom ?? box.top) + 3;
+    indicator = { left: box.left + 16, top, width: box.width - 32 };
+  }
+
+  /** Scroll near the top and bottom while dragging. */
+  function autoScroll() {
+    if (!drag || !root) return;
+    const r = root.getBoundingClientRect();
+    const step = (distance: number) => Math.ceil(((56 - distance) / 56) * 16);
+    const before = root.scrollTop;
+    if (drag.y - r.top < 56) root.scrollTop -= step(Math.max(0, drag.y - r.top));
+    else if (r.bottom - drag.y < 56) root.scrollTop += step(Math.max(0, r.bottom - drag.y));
+    if (root.scrollTop !== before) updateDrop();
+    drag.frame = requestAnimationFrame(autoScroll);
+  }
+
+  function finishDrag() {
+    const done = drag;
+    const target = drop;
+    cancel();
+    if (!done || !target) return;
+    if (done.item.kind === 'tile') change(moveCard(text, done.item.ref, target));
+    else change(moveChapter(text, done.item.column, target.column));
+  }
+
+  function cancel() {
+    if (press?.timer) clearTimeout(press.timer);
+    press = null;
+    if (drag) {
+      cancelAnimationFrame(drag.frame);
+      drag.ghost.remove();
+      drag = null;
+    }
+    dragging = null;
+    drop = null;
+    indicator = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('touchmove', blockScroll);
+    window.removeEventListener('keydown', onKeydown);
+  }
+
+  onDestroy(cancel);
+
+  // ---------------------------------------------------------- Outline
+
+  /** The chapter just jumped to, lit up for a moment. */
+  let lit = $state<number | null>(null);
+  let litTimer: ReturnType<typeof setTimeout> | undefined;
+  const LIT_MS = 1600;
+
+  /** The chapters, for the note header's outline; the current one is the last one scrolled to. */
+  export function outline(): Outline {
+    const headings: Heading[] = chapters.map((chapter, i) => ({
+      level: 1,
+      text: chapter.title || 'Untitled',
+      from: i + 1,
+      cards: chapter.cards.length,
+    }));
+    const top = (root?.getBoundingClientRect().top ?? 0) + 40;
+    const els = root ? [...root.querySelectorAll<HTMLElement>('[data-chapter]')] : [];
+    let current = -1;
+    els.forEach((el, i) => {
+      if (el.getBoundingClientRect().top <= top) current = i;
+    });
+    return { headings, current: Math.max(current, 0) };
+  }
+
+  /** Scroll a chapter heading to the top and light it up. */
+  export function jumpTo(heading: Heading) {
+    let column = heading.from;
+    if ((story.columns[column]?.title || 'Untitled') !== heading.text) {
+      column = story.columns.findIndex((c, i) => i > 0 && (c.title || 'Untitled') === heading.text);
+      if (column < 1) return;
+    }
+    const el = root?.querySelector<HTMLElement>(`[data-chapter="${column}"]`);
+    if (!el || !root) return;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    lit = null;
+    clearTimeout(litTimer);
+    requestAnimationFrame(() => {
+      lit = column;
+      litTimer = setTimeout(() => (lit = null), LIT_MS);
+    });
+  }
+
+  onDestroy(() => clearTimeout(litTimer));
+</script>
+
+{#snippet plus(column: number, after: number)}
+  {@const at = `plus:${column}:${after}`}
+  <div class="plus" bind:this={spots[at]}>
+    <IconButton
+      icon="plus"
+      label="Add a tile or chapter here"
+      title="Add"
+      onclick={() => {
+        const button = spots[at]?.querySelector('button');
+        if (button) plusMenu(column, after, button);
+      }}
+    />
+  </div>
+{/snippet}
+
+<div class="story" bind:this={root} onscroll={() => (menu = null)}>
+  <div class="stack" bind:this={stackEl}>
+    {#if story.intro.to > story.intro.from}
+      <div class="intro">
+        <CardBody
+          text={slice(story.intro)}
+          {readOnly}
+          onChange={(t) => editPart({ kind: 'intro' }, t)}
+          onFocus={(e) => focused(e, { kind: 'intro' })}
+          onDestroyed={destroyed}
+          {onSave}
+        />
+      </div>
+    {/if}
+
+    {#each story.columns as chapter, ci (ci === 0 ? 'lead' : `${ci}:${chapter.title}`)}
+      {#if ci > 0}
+        <!-- Tap the title to rename; press and hold (or drag with a mouse) to move the chapter. -->
+        <header
+          class="chapter"
+          class:movable={!readOnly}
+          class:editing={editingChapter === ci}
+          class:dragging={dragging?.kind === 'chapter' && dragging.column === ci}
+          class:jumped={lit === ci}
+          data-slot
+          data-chapter={ci}
+          data-column={ci}
+          role="presentation"
+          onpointerdown={(e) => {
+            const el = e.currentTarget;
+            if (editingChapter === ci || (e.target as Element).closest('button')) return;
+            startPress(e, { kind: 'chapter', column: ci }, el, () => editChapterTitle(ci));
+          }}
+          onmousedown={(e) => {
+            // After a tap, the browser's own mousedown must not take focus away from the title.
+            if (!(e.target as Element).closest('input, button')) e.preventDefault();
+          }}
+        >
+          <div
+            class="chapter-title"
+            onfocusin={() => (editingChapter = ci)}
+            onfocusout={() => (editingChapter = null)}
+          >
+            <InlineName
+              bind:this={chapterNames[ci]}
+              value={chapter.title}
+              label="Chapter title"
+              readonly={readOnly}
+              wrap
+              onCommit={(title) => renameChapterAt(ci, title)}
+            />
+          </div>
+          {#if !readOnly}
+            {@const at = `chapter:${ci}`}
+            <span class="chapter-more" bind:this={spots[at]}>
+              <IconButton
+                icon="more"
+                label={`More for chapter ${chapter.title}`}
+                title="More"
+                onclick={() => spots[at] && chapterMenu(ci, spots[at])}
+              />
+            </span>
+          {/if}
+        </header>
+        {#if chapter.intro.to > chapter.intro.from}
+          <div class="chapter-intro">
+            <CardBody
+              text={slice(chapter.intro)}
+              {readOnly}
+              onChange={(t) => editPart({ kind: 'chapterIntro', column: ci }, t)}
+              onFocus={(e) => focused(e, { kind: 'chapterIntro', column: ci })}
+              onDestroyed={destroyed}
+              {onSave}
+            />
+          </div>
+        {/if}
+      {/if}
+
+      {#each chapter.cards as card, i (tileKey[ci]?.[i]?.key ?? `${ci}:${i}`)}
+        {@const ref = { column: ci, card: i }}
+        {@const part = { kind: 'tile' as const, key: tileKey[ci]?.[i]?.key ?? '' }}
+        <div class="tile" data-slot data-column={ci} data-card={i}>
+          <BoardCard
+            {card}
+            index={i}
+            body={slice(card.body)}
+            noun="tile"
+            optionalTitle
+            {readOnly}
+            dragging={dragging?.kind === 'tile' &&
+              dragging.ref.column === ci &&
+              dragging.ref.card === i}
+            focusTitle={newTile === placeKey(ref)}
+            onBody={(t) => editPart(part, t)}
+            onRename={(title) => renameTileAt(ref, title)}
+            onTitleDone={() => {
+              if (newTile === placeKey(ref)) newTile = null;
+            }}
+            onDelete={() => removeTile(ref)}
+            onMore={(anchor) => tileMenu(ref, anchor)}
+            onPress={(e, el, onTap) => {
+              const slot = el.closest<HTMLElement>('[data-slot]') ?? el;
+              startPress(e, { kind: 'tile', ref }, slot, onTap);
+            }}
+            onFocus={(e) => focused(e, part)}
+            onDestroyed={destroyed}
+            {onSave}
+          />
+        </div>
+        {#if !readOnly}{@render plus(ci, i)}{/if}
+      {/each}
+      <!-- An empty chapter, or a story with no tiles or chapters: somewhere to add the first one. -->
+      {#if !readOnly && chapter.cards.length === 0 && (ci > 0 || story.columns.length === 1)}
+        {@render plus(ci, -1)}
+      {/if}
+    {/each}
+
+    {#if menu && spot}
+      <div
+        class="menu-spot"
+        style:top="{spot.top}px"
+        style:left="{spot.left}px"
+        style:width="{spot.width}px"
+        style:height="{spot.height}px"
+      >
+        <Menu
+          items={menu.items}
+          label={menu.label}
+          anchor={menu.anchor}
+          left={menu.fromLeft ? Math.min(0, spot.room - 216) : undefined}
+          onSelect={(item) => item.run()}
+          onClose={() => (menu = null)}
+        >
+          {#snippet item(it)}
+            <span class="menu-item"><Icon name={it.icon} />{it.label}</span>
+          {/snippet}
+        </Menu>
+      </div>
+    {/if}
+  </div>
+
+  {#if indicator}
+    <div
+      class="drop"
+      style:left="{indicator.left}px"
+      style:top="{indicator.top}px"
+      style:width="{indicator.width}px"
+    ></div>
+  {/if}
+</div>
+
+<style>
+  .story {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* One column, 640–720px wide; the whole width on phones. */
+  .stack {
+    /* Tiles' corners, for the swipe-to-delete strip behind them (SwipeItem). */
+    --swipe-radius: 10px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 16px 48px;
+  }
+
+  .intro {
+    padding: 4px 4px 12px 12px;
+  }
+
+  .chapter {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin-top: 20px;
+    padding: 4px 0 4px 8px;
+    border-radius: 8px;
+    transition: opacity 120ms ease;
+    /* Press and hold to drag on touch screens: no text selection or callout. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .chapter.movable {
+    cursor: grab;
+  }
+
+  .chapter.editing {
+    cursor: auto;
+  }
+
+  .chapter.dragging {
+    opacity: 0.35;
+  }
+
+  /* Lit up for a moment after a jump from the outline. */
+  .chapter.jumped {
+    animation: chapter-jumped 1600ms ease-out;
+  }
+
+  @keyframes chapter-jumped {
+    from {
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+
+    to {
+      background: transparent;
+    }
+  }
+
+  .chapter-title {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+  }
+
+  .chapter-title :global(.inline-name) {
+    font-family: var(--font-heading);
+    font-size: 1.375rem;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+
+  /* Until tapped, the title is part of the drag handle. */
+  .chapter:not(.editing) .chapter-title :global(.inline-name) {
+    cursor: inherit;
+    pointer-events: none;
+  }
+
+  .chapter-intro {
+    padding: 0 4px 8px 12px;
+    color: var(--text-muted);
+  }
+
+  /* The + between tiles: in the gap, its 44px target overlapping the tiles' edges. */
+  .plus {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    height: 24px;
+    margin: -10px 0;
+    color: var(--text-muted);
+  }
+
+  .plus :global(.icon-button) {
+    opacity: 0.55;
+    transition: opacity 120ms ease;
+  }
+
+  .plus :global(.icon-button:hover),
+  .plus :global(.icon-button:focus-visible) {
+    opacity: 1;
+  }
+
+  /* The + under an empty chapter has room of its own. */
+  .chapter + .plus,
+  .chapter-intro + .plus,
+  .intro + .plus,
+  .plus:first-child {
+    height: 44px;
+    margin: 0;
+    justify-content: flex-start;
+  }
+
+  .tile {
+    padding: 8px 0;
+  }
+
+  .menu-spot {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .menu-spot :global(.menu) {
+    pointer-events: auto;
+  }
+
+  .menu-item {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .drop {
+    position: fixed;
+    z-index: 1001;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    pointer-events: none;
+  }
+</style>

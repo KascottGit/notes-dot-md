@@ -33,7 +33,7 @@
   } from '../drive/notes';
   import {
     documentTags,
-    isBoard,
+    documentMarker,
     NEW_BOARD_TEXT,
     parseBoard,
     visibleColumns,
@@ -64,6 +64,7 @@
   import { hashForNote, noteFromHash, forgetLastNote } from '../store/route';
   import type { Account } from '../drive/account';
   import Board from './Board.svelte';
+  import Story from './Story.svelte';
   import ConflictDialog from './ConflictDialog.svelte';
   import ListBrand from './ListBrand.svelte';
   import NameDialog from './NameDialog.svelte';
@@ -127,15 +128,25 @@
   /** Fade the text in once it has loaded (not on the very first open). */
   let fadeIn = $state(false);
   let board = $state<Board>();
-  /** The open note's first line is the board marker. */
-  let boardFile = $state(false);
-  /** The user switched a board to its text. */
-  let boardAsText = $state(false);
-  const boardMode = $derived(boardFile && !boardAsText);
-  /** The board's text, kept in step with the (hidden) editor, which stays the source of truth. */
-  let boardText = $state('');
-  /** The board's columns (the Archive left out), for the outline button. */
-  const boardColumns = $derived(boardMode ? visibleColumns(parseBoard(boardText)).length : 0);
+  let story = $state<Story>();
+  /** The open note's first line is the board or story marker: it has a view of its own. */
+  let layoutKind = $state<'board' | 'story' | null>(null);
+  const layoutFile = $derived(layoutKind !== null);
+  /** The user switched a board or story to its text. */
+  let layoutAsText = $state(false);
+  const layoutMode = $derived(layoutFile && !layoutAsText);
+  /** The board or story view shown, for the format bar and the outline. */
+  const layoutView = $derived(layoutKind === 'story' ? story : board);
+  /** Its text, kept in step with the (hidden) editor, which stays the source of truth. */
+  let layoutText = $state('');
+  /** The board's columns (the Archive left out) or the story's chapters, for the outline button. */
+  const layoutHeadings = $derived(
+    !layoutMode
+      ? 0
+      : layoutKind === 'story'
+        ? parseBoard(layoutText).columns.length - 1
+        : visibleColumns(parseBoard(layoutText)).length,
+  );
   /** Wider screens: the note list was hidden (remembered on this device). */
   const SIDEBAR_KEY = 'mdnotes.sidebarHidden';
   let sidebarHidden = $state(safeLocalStorage()?.getItem(SIDEBAR_KEY) === '1');
@@ -443,7 +454,7 @@
   function runOnBoard(command: StateCommand) {
     if (command === undo) boardHistory.undo();
     else if (command === redo) boardHistory.redo();
-    else board?.run(command);
+    else layoutView?.run(command);
   }
 
   /**
@@ -451,7 +462,7 @@
    * while no text field has the cursor (e.g. right after a drag).
    */
   function onKeydown(event: KeyboardEvent) {
-    if (!boardMode || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (!layoutMode || !(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === 'o' && event.shiftKey) {
       event.preventDefault();
@@ -647,7 +658,7 @@
    */
   function showSearchHit() {
     const q = noteSearch.query.trim();
-    if (!q || !editor || boardMode) return;
+    if (!q || !editor || layoutMode) return;
     const text = editor.getText().toLowerCase();
     const found = [q, ...q.split(/\s+/)].find((part) => text.includes(part.toLowerCase()));
     if (found) editor.find(found);
@@ -691,9 +702,9 @@
     } else {
       editor?.load(text, readOnly);
     }
-    boardAsText = false;
-    boardFile = isBoard(text);
-    boardText = text;
+    layoutAsText = false;
+    layoutKind = documentMarker(text);
+    layoutText = text;
     clearTimeout(wordsTimer);
     words = countWords(text);
     headingCount = editor?.outline().headings.length ?? 0;
@@ -726,12 +737,12 @@
   function syncBoard() {
     if (!editor) return;
     countSoon();
-    boardFile = isBoard(editor.firstLine());
-    if (boardFile && !boardAsText) boardText = editor.getText();
+    layoutKind = documentMarker(editor.firstLine());
+    if (layoutFile && !layoutAsText) layoutText = editor.getText();
   }
 
   function toggleBoard() {
-    boardAsText = !boardAsText;
+    layoutAsText = !layoutAsText;
     syncBoard();
   }
 
@@ -1116,20 +1127,24 @@
         onTogglePin={() => sessionState && void togglePin(sessionState.note)}
         onDelete={() => sessionState && void deleteNote(sessionState.note)}
         onDuplicate={opening || creating ? undefined : () => void duplicateOpenNote()}
-        words={boardFile ? null : words}
-        onFind={opening || creating || boardMode ? undefined : () => editor?.find()}
-        headings={boardMode ? boardColumns : headingCount}
+        words={layoutFile ? null : words}
+        onFind={opening || creating || layoutMode ? undefined : () => editor?.find()}
+        headings={layoutMode ? layoutHeadings : headingCount}
         readOutline={opening || creating
           ? undefined
           : () =>
-              (boardMode ? board?.outline() : editor?.outline()) ?? { headings: [], current: -1 }}
+              (layoutMode ? layoutView?.outline() : editor?.outline()) ?? {
+                headings: [],
+                current: -1,
+              }}
         onJump={(heading) =>
-          boardMode ? board?.jumpTo(heading) : editor?.jumpTo(heading, finePointer.matches)}
+          layoutMode ? layoutView?.jumpTo(heading) : editor?.jumpTo(heading, finePointer.matches)}
         onTags={() => {
           tags.expanded = null;
           tags.open = true;
         }}
-        boardView={boardFile ? (boardMode ? 'board' : 'text') : null}
+        boardView={layoutKind ? (layoutMode ? layoutKind : 'text') : null}
+        layoutKind={layoutKind ?? 'board'}
         onToggleBoard={opening ? undefined : toggleBoard}
       />
       {#if opening}
@@ -1138,15 +1153,15 @@
           <Toolbar
             run={() => {}}
             disabled
-            headingLevels={isBoardNote(opening) ? [3, 4, 5, 6] : [1, 2, 3]}
+            headingLevels={noteKind(opening) === 'note' ? [1, 2, 3] : [3, 4, 5, 6]}
           />
         {/if}
       {:else if !headerState.readOnly}
-        {#if boardMode}
+        {#if layoutMode}
           <Toolbar
             run={runOnBoard}
             headingLevels={[3, 4, 5, 6]}
-            onDueDate={() => board?.pickDueDate()}
+            onDueDate={layoutKind === 'board' ? () => board?.pickDueDate() : undefined}
           />
         {:else}
           <Toolbar run={(command) => editor?.run(command)} onImage={() => notePicker?.click()} />
@@ -1165,10 +1180,21 @@
     {:else if !headerState}
       <p class="empty">Select a note, or create a new one.</p>
     {/if}
-    {#if headerState && !opening && boardMode}
+    {#if headerState && !opening && layoutMode && layoutKind === 'story'}
+      <Story
+        bind:this={story}
+        text={layoutText}
+        readOnly={headerState.readOnly}
+        onEdit={(text) => editor?.edit(text)}
+        onSave={() => void session?.save()}
+        onToast={(message, undo) => {
+          toast = { message, ...(undo ? { action: { label: 'Undo', run: undo } } : {}) };
+        }}
+      />
+    {:else if headerState && !opening && layoutMode}
       <Board
         bind:this={board}
-        text={boardText}
+        text={layoutText}
         readOnly={headerState.readOnly}
         noteId={headerState.note.id}
         onEdit={(text) => editor?.edit(text)}
@@ -1181,7 +1207,7 @@
     {/if}
     <div
       class="editor"
-      class:hidden={!headerState || opening || boardMode}
+      class:hidden={!headerState || opening || layoutMode}
       class:fade={fadeIn}
       bind:this={editorEl}
     ></div>
@@ -1204,7 +1230,7 @@
 <TagsDialog
   open={tags.open}
   colors={tags.colors}
-  kind={boardFile ? 'board' : 'note'}
+  kind={layoutKind ?? 'note'}
   bind:expanded={tags.expanded}
   onPick={tags.pick}
   onAdd={() => (tags.adding = true)}

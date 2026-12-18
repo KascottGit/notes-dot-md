@@ -31,4 +31,15 @@ A tile with no title.
 - **Moves only move their lines:** moving a tile (also into another chapter or before the first one), moving a chapter (never before the leading group), inserting a tile or chapter after a given tile, and deleting a chapter each change only the lines they are about. Inserting a chapter after a tile gives it the tiles that followed in that chapter; deleting a chapter removes only its heading line, so its tiles join the chapter before it (or the leading group).
 - **New story** (Story in the New button's menu) creates a file with the marker and one empty tile: `<!-- notes.md:story -->`, a blank line, `##`.
 - **Type on the file:** `appProperties.type = "story"`, kept in step with the marker like a board's (see "Note or board" in [`notes.md`](notes.md)). Stories have no preview line in the list.
-- **View:** a story opens in the normal editor (its text) for now; the story view with tiles comes next (step 2 of the plan).
+
+### Story view
+
+A story file opens in its own view, with the same rules as the board view (see "Board view" in [`board.md`](board.md)): the file stays one markdown string, every edit, drag or rename changes only its own lines and is saved with the usual conflict check, and "Open as text" in the note header's more menu shows the same file in the normal editor ("Open as story" switches back). Undo and Redo work on the whole file, as on a board.
+
+- **One column**, at most 720px wide and centred; the whole width on phones. The intro shows unboxed at the top.
+- **Tiles** are board cards: the title on top and the body below it, edited in place with the card editor (the same live preview, the format bar acting on the tile with the cursor, headings 3–6 only, no `#` / `##` lines). A tile with no title shows an empty title row until it is tapped; clearing a title leaves a bare `##` line. Tiles have no images button and no Done swipe.
+- **Chapters** are unboxed headings between the tiles. Tapping one renames it (`InlineName`); text under a chapter heading before its first tile shows in muted text.
+- **Moving:** press and hold a tile's title row (or drag it with a mouse) to move it anywhere, also into another chapter or before the first one; the same on a chapter heading moves the chapter with its tiles. A line shows where it will go.
+- **`+` between tiles** (after each tile, and in an empty chapter or an empty story) opens a menu: Tile or Chapter, inserted right there. A new tile's title gets the cursor; a new chapter (`Untitled`, which takes the tiles that followed in that chapter) gets its title field.
+- **⋯ on each tile and chapter**, the same with touch and a mouse: Delete tile, Delete chapter. On touch screens a tile can also be swiped left to open a Delete button (`SwipeItem`). Deleting shows an Undo toast; deleting a chapter keeps its tiles, which join the chapter before it.
+- **Outline:** the header's outline button lists the chapters (from two on) and jumps to one.

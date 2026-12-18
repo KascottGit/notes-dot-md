@@ -20,7 +20,7 @@
     open: boolean;
     colors: TagColors;
     /** What is open, for the wording. */
-    kind?: 'note' | 'board';
+    kind?: 'note' | 'board' | 'story';
     /** The tag whose swatches show, or null. */
     expanded?: string | null;
     onPick: (tag: string, color: TagColor) => void;

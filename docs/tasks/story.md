@@ -35,7 +35,7 @@
 **Steps:**
 
 1. *(Done.)* Format and creation: generalized parser, `story.ts` with unit tests (parsing, untitled tiles, moves across chapters and before the first one, insert tile/chapter, delete chapter). "Story" in the New menu and the list's icon, `type: 'story'`, opens in the text view for now.
-2. Story view: tiles reuse the board card editor, in one column 640–720px wide (full width on phones). Chapters are unboxed headings. Drag handles reorder tiles (also into another chapter) and chapters. Add the `+` and ⋯ menus, delete with Undo, and add harness scenes.
+2. *(Done.)* Story view: tiles reuse the board card editor, in one column 640–720px wide (full width on phones). Chapters are unboxed headings. Drag handles reorder tiles (also into another chapter) and chapters. Add the `+` and ⋯ menus, delete with Undo, and add harness scenes.
 3. Overview: tag colours on tiles, the tag filter chip row, "Titles only" (collapse every tile to its title, for reordering long stories on the phone) and the overview strip from `docs/tasks/overview-strip.md` (build that first), with chapters as headings and each tile as a mark in its tag's colour.
 
 **Acceptance:**

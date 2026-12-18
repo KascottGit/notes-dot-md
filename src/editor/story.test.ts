@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isBoard, moveCard, parseBoard, renameColumn } from './board';
+import { isBoard, moveCard, parseBoard } from './board';
 import {
   deleteChapter,
+  deleteTile,
+  renameChapter,
+  renameTile,
   insertChapter,
   insertTile,
   isStory,
@@ -230,7 +233,27 @@ describe('adding and deleting', () => {
     );
   });
 
-  it('renames a chapter like a column', () => {
-    expect(renameColumn(STORY, 2, 'Finale')).toBe(STORY.replace('# Act three', '# Finale'));
+  it('renames a tile, to no title too', () => {
+    const untitled = renameTile(STORY, { column: 0, card: 0 }, '  ');
+    expect(untitled).toBe(STORY.replace('## Opening image\n', '##\n'));
+    expect(titles(untitled)[0]).toEqual(['', ['', '']]);
+    expect(renameTile(STORY, { column: 0, card: 1 }, 'Beat')).toBe(
+      STORY.replace('##\nA tile', '## Beat\nA tile'),
+    );
+    expect(renameTile(STORY, { column: 9, card: 0 }, 'X')).toBe(STORY);
+  });
+
+  it('deletes a tile with its lines', () => {
+    expect(deleteTile(STORY, { column: 1, card: 1 })).toBe(
+      STORY.replace('## Night\nRain.\n\n', ''),
+    );
+    expect(deleteTile(STORY, { column: 2, card: 0 })).toBe(STORY.replace('\n## Ending\n', ''));
+  });
+
+  it('renames a chapter, also to Archive, never the leading group', () => {
+    expect(renameChapter(STORY, 2, 'Finale')).toBe(STORY.replace('# Act three', '# Finale'));
+    expect(renameChapter(STORY, 1, 'Archive')).toBe(STORY.replace('# Act two', '# Archive'));
+    expect(renameChapter(STORY, 1, ' ')).toBe(STORY);
+    expect(renameChapter(STORY, 0, 'X')).toBe(STORY);
   });
 });

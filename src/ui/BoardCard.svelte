@@ -1,6 +1,6 @@
 <!--
-  One card on a board: the title row (drag handle, rename, progress, delete)
-  and the markdown body below it.
+  One card on a board, or one tile in a story: the title row (drag handle,
+  rename, progress, delete or the ⋯ menu) and the markdown body below it.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -28,8 +28,14 @@
     onRename: (title: string) => Promise<void>;
     onTitleDone: () => void;
     onDelete: () => void;
-    /** Open the card's image board. */
-    onAttach: () => void;
+    /** Open the card's image board; no images button without it (story tiles). */
+    onAttach?: () => void;
+    /** Story tiles: a ⋯ button (in place of the hover delete) that opens the tile's menu under it. */
+    onMore?: (anchor: HTMLElement) => void;
+    /** What it is called in labels: "card" or "tile". */
+    noun?: string;
+    /** The title may be empty (story tiles); it then shows nothing until tapped. */
+    optionalTitle?: boolean;
     /** Touch screens, swipe left to right: move the card to the top of this column (Done). */
     toDone?: { title: string; run: () => void } | null;
     /** Pointer down on the title row: the board decides between a tap (rename) and a drag. */
@@ -52,6 +58,9 @@
     onTitleDone,
     onDelete,
     onAttach,
+    onMore,
+    noun = 'card',
+    optionalTitle = false,
     toDone = null,
     onPress,
     onFocus,
@@ -62,6 +71,8 @@
   let el = $state<HTMLElement>();
   let name = $state<InlineName>();
   let editing = $state(false);
+  let moreSpot = $state<HTMLElement>();
+  const Noun = $derived(noun[0]!.toUpperCase() + noun.slice(1));
 
   /** Focus right away, inside the tap, so phones open the keyboard. */
   function editTitle() {
@@ -75,7 +86,7 @@
   });
 </script>
 
-<!-- Touch screens: swipe left for Delete (to the Archive), as in the note list; not while dragging. -->
+<!-- Touch screens: swipe left for Delete (a board's goes to the Archive), as in the note list; not while dragging. -->
 <SwipeItem
   disabled={readOnly || dragging}
   {onDelete}
@@ -107,8 +118,10 @@
         <InlineName
           bind:this={name}
           value={card.title}
-          label="Card title"
+          label={`${Noun} title`}
           readonly={readOnly}
+          allowEmpty={optionalTitle}
+          placeholder={optionalTitle ? 'Title' : undefined}
           wrap
           onCommit={onRename}
         />
@@ -123,7 +136,7 @@
           {card.tasks.done}/{card.tasks.total}
         </span>
       {/if}
-      {#if !readOnly || card.attachments.length > 0}
+      {#if onAttach && (!readOnly || card.attachments.length > 0)}
         <!-- Always shown once the card has images (with their count), else on hover like delete. -->
         <span class="attach" class:reveal={card.attachments.length === 0}>
           <IconButton
@@ -135,12 +148,21 @@
           />
         </span>
       {/if}
-      {#if !readOnly}
+      {#if !readOnly && onMore}
+        <span class="more" bind:this={moreSpot}>
+          <IconButton
+            icon="more"
+            label={`More for ${noun} ${card.title}`.trim()}
+            title="More"
+            onclick={() => moreSpot && onMore(moreSpot)}
+          />
+        </span>
+      {:else if !readOnly}
         <span class="delete reveal mouse-only">
           <IconButton
             icon="trash"
-            label={`Delete card ${card.title}`}
-            title="Delete card"
+            label={`Delete ${noun} ${card.title}`}
+            title={`Delete ${noun}`}
             onclick={onDelete}
           />
         </span>
@@ -186,6 +208,11 @@
 
   .title-row.editing {
     cursor: auto;
+  }
+
+  /* A tile with no title shows "Title" only while it is being typed. */
+  .title-row:not(.editing) .title :global(.inline-name::placeholder) {
+    color: transparent;
   }
 
   .title {

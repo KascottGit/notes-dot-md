@@ -10,6 +10,7 @@
  */
 import {
   cleanTitle,
+  removeCard,
   documentMarker,
   moveColumn,
   parseBoard,
@@ -96,6 +97,35 @@ export function insertChapter(
     text: insertLines(text, at, `# ${cleanTitle(title) || 'Untitled'}`),
     chapter: column + 1,
   };
+}
+
+/** Change a tile's title; an empty one leaves a bare `##` line (a tile with no title). */
+export function renameTile(text: string, ref: CardRef, title: string): string {
+  const tile = parseBoard(text).columns[ref.column]?.cards[ref.card];
+  if (!tile) return text;
+  const line = text.slice(tile.heading.from, tile.heading.to);
+  const indent = /^ */.exec(line)![0];
+  const clean = cleanTitle(title);
+  return (
+    text.slice(0, tile.heading.from) +
+    (clean ? `${indent}## ${clean}` : `${indent}##`) +
+    text.slice(tile.heading.to)
+  );
+}
+
+/** Change a chapter's title (any name; stories have no Archive). Unchanged when empty. */
+export function renameChapter(text: string, column: number, title: string): string {
+  const chapter = parseBoard(text).columns[column];
+  const clean = cleanTitle(title);
+  if (column < 1 || !chapter || !clean) return text;
+  const line = text.slice(chapter.heading.from, chapter.heading.to);
+  const prefix = /^ {0,3}#[ \t]+/.exec(line)?.[0] ?? '# ';
+  return text.slice(0, chapter.heading.from) + prefix + clean + text.slice(chapter.heading.to);
+}
+
+/** Delete a tile: its lines leave the file (the app offers Undo). */
+export function deleteTile(text: string, ref: CardRef): string {
+  return removeCard(text, ref);
 }
 
 /**

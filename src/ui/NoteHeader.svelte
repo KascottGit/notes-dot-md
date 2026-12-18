@@ -41,7 +41,10 @@
     /** Open this note's Tags list (its saved tags and their colors). */
     onTags?: () => void;
     /** Board files: shown as a board, or as text. Null for other notes. */
-    boardView?: 'board' | 'text' | null;
+    /** A board or story: which view shows (null for a note). */
+    boardView?: 'board' | 'story' | 'text' | null;
+    /** What a board or story is, for the switch back from its text. */
+    layoutKind?: 'board' | 'story';
     onToggleBoard?: () => void;
     /** Wider screens: the note list is shown (false: hidden). */
     sidebarOpen?: boolean;
@@ -74,6 +77,7 @@
     onJump,
     onTags,
     boardView = null,
+    layoutKind = 'board',
     onToggleBoard,
     sidebarOpen = true,
     onToggleSidebar,
@@ -132,11 +136,11 @@
   const moreItems = $derived.by(() => {
     const items: MoreItem[] = [];
     if (boardView && onToggleBoard) {
-      const board = boardView === 'board';
+      const laidOut = boardView !== 'text';
       items.push({
         id: 'board',
-        label: board ? 'Open as text' : 'Open as board',
-        icon: board ? 'text' : 'board',
+        label: laidOut ? 'Open as text' : `Open as ${layoutKind}`,
+        icon: laidOut ? 'text' : layoutKind,
         run: onToggleBoard,
       });
     }
@@ -264,8 +268,12 @@
         <span class="outline" bind:this={outlineButton}>
           <IconButton
             icon="outline"
-            label={boardShown ? 'Columns' : 'Outline'}
-            title={boardShown ? 'Jump to a column' : 'Outline: jump to a heading'}
+            label={boardShown ? 'Columns' : boardView === 'story' ? 'Chapters' : 'Outline'}
+            title={boardShown
+              ? 'Jump to a column'
+              : boardView === 'story'
+                ? 'Jump to a chapter'
+                : 'Outline: jump to a heading'}
             onclick={() => (outlineItems ? (outlineItems = null) : openOutline())}
           />
         </span>
@@ -318,7 +326,7 @@
   <div class="more-menu">
     <Menu
       items={outlineItems}
-      label={boardShown ? 'Columns' : 'Outline'}
+      label={boardShown ? 'Columns' : boardView === 'story' ? 'Chapters' : 'Outline'}
       anchor={outlineButton}
       current={outlineCurrent}
       focusOnOpen

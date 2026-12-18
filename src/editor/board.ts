@@ -725,8 +725,13 @@ export function restoreCard(text: string, card: number): string {
  * board for good: its lines leave the file. Unchanged if there is no such card.
  */
 export function deleteArchivedCard(text: string, card: number): string {
-  const archive = parseBoard(text).columns.find((c) => c.archive);
-  const found = archive?.cards[card];
+  const archive = parseBoard(text).columns.findIndex((c) => c.archive);
+  return archive === -1 ? text : removeCard(text, { column: archive, card });
+}
+
+/** Take a card's lines (heading and body) out of the text. Unchanged if there is no such card. */
+export function removeCard(text: string, ref: CardRef): string {
+  const found = parseBoard(text).columns[ref.column]?.cards[ref.card];
   return found ? removeSpan(text, found.block).text : text;
 }
 
