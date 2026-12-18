@@ -185,6 +185,11 @@ describe('adding and deleting', () => {
     const n = insertTile(NEW_STORY_TEXT, 0, 0);
     expect(n.text).toBe('<!-- notes.md:story -->\n\n##\n\n##\n');
     expect(titles(n.text)).toEqual([['', ['', '']]]);
+    // The tile goes right before the next heading; the blank lines before it stay.
+    const spaced = '<!-- notes.md:story -->\n\n## A\n\n\n## B\n';
+    expect(insertTile(spaced, 0, 0, 'X').text).toBe(
+      '<!-- notes.md:story -->\n\n## A\n\n\n## X\n\n## B\n',
+    );
   });
 
   it('leaves the text alone for a place that does not exist', () => {

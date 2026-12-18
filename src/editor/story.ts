@@ -53,7 +53,7 @@ function insertLines(text: string, at: number, line: string): string {
     if (!before.endsWith('\n')) lead = '\n\n';
     else if (!/(^|\n)[ \t]*\n$/.test(before)) lead = '\n';
   }
-  const tail = after.length === 0 ? '\n' : '\n\n';
+  const tail = after.length === 0 || /^[ \t]*\n/.test(after) ? '\n' : '\n\n';
   return before + lead + line + tail + after;
 }
 
