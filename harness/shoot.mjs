@@ -9,6 +9,9 @@
  * --theme  light, dark (default: both)
  * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
  * --scroll scroll the open note down this many pixels first (e.g. the long scene on phones)
+ * --drag   drag this file over the middle of the page (shows the Word drop outline), e.g.
+ *          --drag src/editor/fixtures/sample.docx
+ * --drop   drop this file in the middle of the page (on the open note, in a note scene)
  * --word   pick this .docx for "Import Word file…" first, which opens the import dialog (the
  *          clicks then go to it), e.g. --word src/editor/fixtures/sample.docx --click Board --click Import
  *
@@ -49,6 +52,8 @@ const { values } = parseArgs({
     click: { type: 'string', multiple: true, default: [] },
     scroll: { type: 'string' },
     word: { type: 'string' },
+    drag: { type: 'string' },
+    drop: { type: 'string' },
   },
 });
 
@@ -105,6 +110,40 @@ try {
           if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
         });
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
+        for (const type of ['drag', 'drop']) {
+          if (!values[type]) continue;
+          const name = values[type].split('/').pop();
+          const bytes = [...(await readFile(values[type]))];
+          await page.evaluate(
+            ({ type, name, bytes }) => {
+              const docx =
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+              const file = new File([new Uint8Array(bytes)], name, {
+                type: name.endsWith('.docx') ? docx : '',
+              });
+              const data = new DataTransfer();
+              data.items.add(file);
+              const x = innerWidth * 0.7;
+              const y = innerHeight / 2;
+              const target = document.elementFromPoint(x, y) ?? document.body;
+              const send = (event) =>
+                target.dispatchEvent(
+                  new DragEvent(event, {
+                    dataTransfer: data,
+                    clientX: x,
+                    clientY: y,
+                    bubbles: true,
+                    cancelable: true,
+                  }),
+                );
+              send('dragover');
+              // A real drag repeats dragover while the file is held over the page.
+              if (type === 'drag') setInterval(() => send('dragover'), 50);
+              else send('drop');
+            },
+            { type, name, bytes },
+          );
+        }
         if (values.word) {
           await page.locator('input[type=file][accept*=docx]').setInputFiles(values.word);
           await page.getByRole('dialog').waitFor({ timeout: 5000 });

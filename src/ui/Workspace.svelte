@@ -1160,6 +1160,13 @@
   }}
 />
 
+<!-- A Word file dropped anywhere is imported (SPEC "Import a Word file"); capture: before the editor. -->
+<svelte:window ondragovercapture={wordImport.dragOver} ondropcapture={wordImport.drop} />
+
+{#if wordImport.dragging}
+  <div class="drop-word" aria-hidden="true"><p>Drop to import the Word file</p></div>
+{/if}
+
 <div class="workspace" data-view={view} class:animate class:collapsed={sidebarCollapsed}>
   <aside>
     <ListBrand {account} {onExpireToken} onDeleted={() => void deleted.show()} {onSignOut} />
@@ -1407,6 +1414,28 @@
 {/if}
 
 <style>
+  /* Shown while a Word file is dragged over the page; the drop goes through it. */
+  .drop-word {
+    position: fixed;
+    inset: 8px;
+    /* Above the list's and board's drag ghosts. */
+    z-index: 1100;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--accent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    pointer-events: none;
+  }
+
+  .drop-word p {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
   .workspace {
     /* Wide enough for two columns of notes on larger screens. */
     --sidebar-width: clamp(300px, 36vw, 520px);
