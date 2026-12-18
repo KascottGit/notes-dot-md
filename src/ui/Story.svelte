@@ -750,14 +750,14 @@
     color: var(--text-muted);
   }
 
-  /* The + between tiles: in the gap, its 44px target overlapping the tiles' edges. */
+  /* The + between tiles: a row of its own in the gap, clear of the tiles. */
   .plus {
     position: relative;
     z-index: 1;
     display: flex;
+    align-items: center;
     justify-content: center;
-    height: 24px;
-    margin: -10px 0;
+    height: 44px;
     color: var(--text-muted);
   }
 
@@ -776,13 +776,19 @@
   .chapter-intro + .plus,
   .intro + .plus,
   .plus:first-child {
-    height: 44px;
-    margin: 0;
     justify-content: flex-start;
   }
 
-  .tile {
-    padding: 8px 0;
+  /* The + row already gives a chapter some room above it. */
+  .plus + .chapter {
+    margin-top: 4px;
+  }
+
+  /* Where no + sits between them (read-only), or under a heading. */
+  .tile + .tile,
+  .chapter + .tile,
+  .chapter-intro + .tile {
+    margin-top: 8px;
   }
 
   .menu-spot {
