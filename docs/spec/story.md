@@ -1,6 +1,6 @@
 # Story
 
-Part of the spec; the index is [`SPEC.md`](../../SPEC.md). The plan and its open steps are in [`docs/tasks/story.md`](../tasks/story.md).
+Part of the spec; the index is [`SPEC.md`](../../SPEC.md).
 
 ## Story
 
