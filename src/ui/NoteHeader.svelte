@@ -26,7 +26,7 @@
     onExport: () => void;
     /** Download the note as a `.docx` file. */
     onExportWord: () => void;
-    /** The Word file is being made: its button waits. */
+    /** The Word file is being made: choosing it again does nothing. */
     exportingWord?: boolean;
     onTogglePin: () => void;
     onDelete: () => void;
@@ -172,20 +172,38 @@
       const label = pinned ? 'Unpin note' : 'Pin note';
       items.push({ id: 'pin', label, icon: 'pin', run: onTogglePin });
     }
-    if (narrow) {
-      // Read-only, Export as .md stays in the header (it is the only action there).
-      if (!sessionState.readOnly) {
-        items.push({ id: 'export', label: 'Export as .md', icon: 'download', run: onExport });
-      }
+    // Read-only notes keep the Export button in the header (it is their only action).
+    if (narrow && !sessionState.readOnly) {
+      items.push({ id: 'export', label: 'Export as .md', icon: 'download', run: onExport });
       items.push({ id: 'word', label: 'Export as Word', icon: 'fileWord', run: onExportWord });
-      if (!sessionState.readOnly) {
-        items.push({ id: 'delete', label: 'Move to trash', icon: 'trash', run: onDelete });
-      }
+      items.push({ id: 'delete', label: 'Move to trash', icon: 'trash', run: onDelete });
     }
     return items;
   });
   let moreOpen = $state(false);
   let moreButton = $state<HTMLElement>();
+
+  /** The Export button's menu: as .md or as Word. */
+  const exportItems = $derived<MoreItem[]>([
+    { id: 'export', label: 'As .md', icon: 'download', run: onExport },
+    {
+      id: 'word',
+      label: 'As Word',
+      icon: 'fileWord',
+      run: () => {
+        if (!exportingWord) onExportWord();
+      },
+    },
+  ]);
+  let exportOpen = $state(false);
+  /** The Export button in the wide header, and the one read-only notes show on phones. */
+  let exportWide = $state<HTMLElement>();
+  let exportNarrow = $state<HTMLElement>();
+  const toggleExport = () => {
+    outlineItems = null;
+    moreOpen = false;
+    exportOpen = !exportOpen;
+  };
 
   /** The outline as it was when it opened: its headings, as menu items. */
   let outlineItems = $state<(Heading & { id: string; label: string })[] | null>(null);
@@ -209,6 +227,7 @@
     if (!hasOutline || !readOutline) return;
     const { headings: list, current } = readOutline();
     moreOpen = false;
+    exportOpen = false;
     outlineNote = sessionState.note.id;
     outlineItems = list.map((h) => ({ ...h, id: String(h.from), label: h.text }));
     outlineCurrent = current >= 0 ? String(list[current]!.from) : undefined;
@@ -287,14 +306,8 @@
       {#if !sessionState.readOnly && onTags}
         <IconButton icon="tag" label="Tags" title="Saved tags and their colors" onclick={onTags} />
       {/if}
-      <span class="wide">
-        <IconButton icon="download" label="Export as .md" onclick={onExport} />
-        <IconButton
-          icon="fileWord"
-          label="Export as Word"
-          disabled={exportingWord}
-          onclick={onExportWord}
-        />
+      <span class="wide" bind:this={exportWide}>
+        <IconButton icon="download" label="Export" onclick={toggleExport} />
       </span>
       {#if hasOutline}
         <span class="outline" bind:this={outlineButton}>
@@ -306,7 +319,11 @@
               : boardView === 'story'
                 ? 'Jump to a chapter'
                 : 'Outline: jump to a heading'}
-            onclick={() => (outlineItems ? (outlineItems = null) : openOutline())}
+            onclick={() => {
+              exportOpen = false;
+              if (outlineItems) outlineItems = null;
+              else openOutline();
+            }}
           />
         </span>
       {/if}
@@ -315,9 +332,9 @@
           <IconButton icon="trash" label="Delete note" title="Move to trash" onclick={onDelete} />
         </span>
       {:else}
-        <!-- Read-only: Export is the only action, so it stays in the header (Word: in More). -->
-        <span class="narrow">
-          <IconButton icon="download" label="Export as .md" onclick={onExport} />
+        <!-- Read-only: Export is the only action, so it stays in the header. -->
+        <span class="narrow" bind:this={exportNarrow}>
+          <IconButton icon="download" label="Export" onclick={toggleExport} />
         </span>
       {/if}
       {#if moreItems.length > 0}
@@ -327,6 +344,7 @@
             label="More"
             onclick={() => {
               outlineItems = null;
+              exportOpen = false;
               moreOpen = !moreOpen;
             }}
           />
@@ -347,6 +365,24 @@
         item.run();
       }}
       onClose={() => (moreOpen = false)}
+    >
+      {#snippet item(it)}
+        <span class="more-item"><Icon name={it.icon} />{it.label}</span>
+      {/snippet}
+    </Menu>
+  </div>
+{/if}
+{#if exportOpen}
+  <div class="more-menu">
+    <Menu
+      items={exportItems}
+      label="Export"
+      anchor={narrow ? exportNarrow : exportWide}
+      onSelect={(item) => {
+        exportOpen = false;
+        item.run();
+      }}
+      onClose={() => (exportOpen = false)}
     >
       {#snippet item(it)}
         <span class="more-item"><Icon name={it.icon} />{it.label}</span>
