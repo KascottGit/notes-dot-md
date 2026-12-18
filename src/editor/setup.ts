@@ -58,7 +58,7 @@ import {
   outdentItem,
   shorthandInput,
 } from './lists';
-import { livePreview } from './livePreview';
+import { livePreview, setHideTagNames } from './livePreview';
 import { textEdits } from './merge';
 import {
   dropSpot,
@@ -142,6 +142,8 @@ export interface Editor {
   /** Forget a spot. */
   dropSpot(spot: number): void;
   focus(): void;
+  /** Hide or show `#tag` names (cards and tiles; needs `hideTagNames()` among the extensions). */
+  hideTagNames(on: boolean): void;
   destroy(): void;
 }
 
@@ -432,6 +434,7 @@ export function createEditor(options: EditorOptions): Editor {
       view.focus();
     },
     focus: () => view.focus(),
+    hideTagNames: (on) => view.dispatch({ effects: setHideTagNames.of(on) }),
     destroy: () => view.destroy(),
   };
 }

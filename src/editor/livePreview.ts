@@ -9,8 +9,10 @@
 import { foldedRanges, syntaxTree } from '@codemirror/language';
 import {
   Prec,
+  StateEffect,
   StateField,
   type EditorState,
+  type Extension,
   type Range,
   type TransactionSpec,
 } from '@codemirror/state';
@@ -74,6 +76,24 @@ export const NO_TAGS = new Set([
   'CommentBlock',
   'Comment',
 ]);
+
+/**
+ * Board cards and story tiles with hidden tag names (SPEC "Hidden tag names"):
+ * `#tags` and the space after them are hidden, except on the active line.
+ * The text stays as it is.
+ */
+export const setHideTagNames = StateEffect.define<boolean>();
+const hideTagNamesField = StateField.define<boolean>({
+  create: () => false,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setHideTagNames)) value = e.value;
+    return value;
+  },
+});
+/** Start with tag names hidden or shown; switch with `setHideTagNames`. */
+export function hideTagNames(on: boolean): Extension {
+  return hideTagNamesField.init(() => on);
+}
 
 export interface PreviewDecorations {
   decorations: DecorationSet;
@@ -338,21 +358,32 @@ export function buildDecorations(
     );
   }
 
-  // `#tags`, in the accent color.
+  // `#tags`, in the accent color; on cards with hidden tag names, hidden off the active line.
   const tree = syntaxTree(state);
+  const hideTags = state.field(hideTagNamesField, false) ?? false;
   for (let pos = from; pos <= to;) {
     const line = doc.lineAt(pos);
+    const hideHere = hideTags && !isActive(line.from);
+    /** The line's text without its hidden tags: if only spaces are left, the line takes no room. */
+    let rest = line.text;
+    let hiddenAny = false;
     for (const t of findTags(line.text)) {
       const at = line.from + t.from;
       let excluded = false;
       for (let n: SyntaxNode | null = tree.resolveInner(at, 1); n; n = n.parent) {
         if (NO_TAGS.has(n.name)) excluded = true;
       }
-      if (!excluded) {
+      if (excluded) continue;
+      if (hideHere) {
+        replace(hidden, at, withSpace(line.from + t.to));
+        rest = rest.slice(0, t.from) + ' '.repeat(t.to - t.from) + rest.slice(t.to);
+        hiddenAny = true;
+      } else {
         const name = line.text.slice(t.from + 1, t.to);
         decos.push(tagMark(name).range(at, line.from + t.to));
       }
     }
+    if (hiddenAny && rest.trim() === '') addLines(line, 'cm-md-tags-only');
     pos = line.to + 1;
   }
 
@@ -393,7 +424,9 @@ const previewPlugin = ViewPlugin.fromClass(
         update.selectionSet ||
         update.focusChanged ||
         syntaxTree(update.startState) !== syntaxTree(update.state) ||
-        foldedRanges(update.startState) !== foldedRanges(update.state)
+        foldedRanges(update.startState) !== foldedRanges(update.state) ||
+        update.startState.field(hideTagNamesField, false) !==
+          update.state.field(hideTagNamesField, false)
       ) {
         ({ decorations: this.decorations, atomic: this.atomic } = this.build(update.view));
       }
@@ -668,6 +701,12 @@ const previewTheme = EditorView.theme({
     border: 'solid var(--on-accent)',
     borderWidth: '0 2px 2px 0',
     transform: 'rotate(45deg)',
+  },
+  // A line of only hidden tags takes no room (it shows again with the cursor on it).
+  '.cm-line.cm-md-tags-only': {
+    height: '0',
+    overflow: 'hidden',
+    padding: '0',
   },
   '.cm-md-tag': {
     padding: '0 0.35em',

@@ -20,3 +20,27 @@ export function findTags(text: string): { from: number; to: number }[] {
     to: m.index + m[0].length,
   }));
 }
+
+/**
+ * Text as shown with hidden tag names: each tag and the space after it left
+ * out, and lines that held only tags dropped. For showing only, never saved.
+ */
+export function withoutTags(text: string): string {
+  const lines: string[] = [];
+  for (const line of text.split('\n')) {
+    const found = findTags(line);
+    if (found.length === 0) {
+      lines.push(line);
+      continue;
+    }
+    let rest = '';
+    let at = 0;
+    for (const { from, to } of found) {
+      rest += line.slice(at, from);
+      at = line[to] === ' ' ? to + 1 : to;
+    }
+    rest += line.slice(at);
+    if (rest.trim() !== '') lines.push(rest);
+  }
+  return lines.join('\n');
+}

@@ -4,7 +4,8 @@
   saves, Escape cancels. Always use this for renaming, never a dialog.
   With `wrap`, a long name wraps onto more lines instead of being cut off
   (board card titles); it is still one line of text. With `showTags`, its
-  `#tags` show in their colors until it is being edited.
+  `#tags` show in their colors until it is being edited; with `hideTags` too,
+  they are left out until then.
 -->
 <script lang="ts">
   import { findTags } from '../editor/tags';
@@ -28,6 +29,8 @@
     placeholder?: string;
     /** Show `#tags` in the name as tags, in their saved colors, while not editing it. */
     showTags?: boolean;
+    /** With `showTags`: leave the `#tags` (and the space after each) out while not editing. */
+    hideTags?: boolean;
   }
 
   let {
@@ -41,6 +44,7 @@
     allowEmpty = false,
     placeholder,
     showTags = false,
+    hideTags = false,
   }: Props = $props();
 
   let input = $state<HTMLInputElement | HTMLTextAreaElement>();
@@ -104,6 +108,10 @@
     let at = 0;
     for (const { from, to } of found) {
       if (from > at) parts.push({ text: name.slice(at, from) });
+      if (hideTags) {
+        at = name[to] === ' ' ? to + 1 : to;
+        continue;
+      }
       parts.push({ text: name.slice(from, to), tag: name.slice(from + 1, to).toLowerCase() });
       at = to;
     }

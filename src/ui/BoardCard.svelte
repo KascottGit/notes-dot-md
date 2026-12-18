@@ -11,6 +11,7 @@
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
   import SwipeItem from './SwipeItem.svelte';
+  import { tagNames } from './tagNames.svelte';
 
   interface Props {
     card: BoardCard;
@@ -80,6 +81,10 @@
   let moreSpot = $state<HTMLElement>();
   const Noun = $derived(noun[0]!.toUpperCase() + noun.slice(1));
 
+  /** Tag names hidden: the tags show as dots in the title row (SPEC "Hidden tag names"). */
+  const hideTags = $derived(!tagNames.shown);
+  const MAX_DOTS = 5;
+
   /** Focus right away, inside the tap, so phones open the keyboard. */
   function editTitle() {
     if (readOnly) return;
@@ -138,6 +143,7 @@
           allowEmpty={optionalTitle}
           placeholder={optionalTitle ? (collapsed ? `Untitled ${noun}` : 'Title') : undefined}
           showTags
+          {hideTags}
           wrap
           onCommit={onRename}
         />
@@ -162,6 +168,21 @@
             count={card.attachments.length}
             onclick={onAttach}
           />
+        </span>
+      {/if}
+      {#if hideTags && card.tags.length > 0}
+        <span
+          class="dots"
+          title={card.tags.map((t) => `#${t}`).join(' ')}
+          aria-label={`Tags: ${card.tags.map((t) => `#${t}`).join(' ')}`}
+          role="img"
+        >
+          {#each card.tags.slice(0, MAX_DOTS) as tag (tag.toLowerCase())}
+            <span class="dot" data-tag={tag.toLowerCase()}></span>
+          {/each}
+          {#if card.tags.length > MAX_DOTS}
+            <span class="more-tags">+{card.tags.length - MAX_DOTS}</span>
+          {/if}
         </span>
       {/if}
       {#if !readOnly && onMore}
@@ -189,6 +210,7 @@
         text={body}
         {readOnly}
         hint="Add details…"
+        {hideTags}
         onChange={onBody}
         {onFocus}
         {onDestroyed}
@@ -270,6 +292,29 @@
     padding: 0 4px;
     color: var(--text-muted);
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The tags as dots in their colors, level with the title's first line. */
+  .dots {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 44px;
+    gap: 4px;
+    padding: 0 6px 0 4px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--tag-color, var(--accent));
+  }
+
+  .more-tags {
+    color: var(--text-muted);
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
 

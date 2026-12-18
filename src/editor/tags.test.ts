@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTags, TAG_WORD } from './tags';
+import { findTags, TAG_WORD, withoutTags } from './tags';
 
 const tags = (text: string) => findTags(text).map((t) => text.slice(t.from, t.to));
 
@@ -18,5 +18,12 @@ describe('tags', () => {
     expect(TAG_WORD.test('#school')).toBe(true);
     expect(TAG_WORD.test('#12')).toBe(false);
     expect(TAG_WORD.test('#a!')).toBe(false);
+  });
+});
+
+describe('withoutTags', () => {
+  it('leaves out tags with the space after them, and lines of only tags', () => {
+    expect(withoutTags('Plan #school today\n#a #b\nEnd #c')).toBe('Plan today\nEnd ');
+    expect(withoutTags('No tags here')).toBe('No tags here');
   });
 });

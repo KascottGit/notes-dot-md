@@ -1,8 +1,8 @@
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import type { Decoration } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 import { markdownSupport } from './language';
-import { buildDecorations, tableAwareInput, tableDecorations } from './livePreview';
+import { buildDecorations, hideTagNames, tableAwareInput, tableDecorations } from './livePreview';
 
 interface Seen {
   from: number;
@@ -12,8 +12,8 @@ interface Seen {
   href?: string;
 }
 
-function render(doc: string, activeLines: number[] = []) {
-  const state = EditorState.create({ doc, extensions: [markdownSupport()] });
+function render(doc: string, activeLines: number[] = [], extensions: Extension[] = []) {
+  const state = EditorState.create({ doc, extensions: [markdownSupport(), extensions] });
   const { decorations, atomic } = buildDecorations(state, 0, doc.length, new Set(activeLines));
   const list = (set: typeof decorations) => {
     const seen: Seen[] = [];
@@ -339,6 +339,41 @@ describe('tags', () => {
   it('leaves code, URLs and numbers alone', () => {
     const { all } = render('`#code` https://x.y/#top #12\n\n```\n#not\n```');
     expect(all.some((s) => s.kind === 'cm-md-tag')).toBe(false);
+  });
+});
+
+describe('hidden tag names', () => {
+  const hide = (doc: string, active: number[] = []) => render(doc, active, [hideTagNames(true)]);
+
+  it('hides each tag and the space after it, skipping over them', () => {
+    const { all, atomic } = hide('Plan #school today');
+    expect(has(all, 5, 13, 'hidden')).toBe(true);
+    expect(has(atomic, 5, 13, 'hidden')).toBe(true);
+    expect(all.some((s) => s.kind === 'cm-md-tag')).toBe(false);
+  });
+
+  it('shows the tags as tags on the active line', () => {
+    const { all } = hide('Plan #school today\n#a', [1]);
+    expect(has(all, 5, 12, 'cm-md-tag')).toBe(true);
+    expect(has(all, 19, 21, 'hidden')).toBe(true);
+  });
+
+  it('lets a line of only tags take no room, but not one with a date', () => {
+    const { all } = hide('#a #b\n📅 2026-12-18 #c');
+    expect(has(all, 0, 0, 'cm-md-tags-only')).toBe(true);
+    expect(all.filter((s) => s.kind === 'cm-md-tags-only')).toHaveLength(1);
+  });
+
+  it('leaves tags in code as text', () => {
+    const { all } = hide('`#code` #a');
+    expect(has(all, 8, 10, 'hidden')).toBe(true);
+    expect(all.some((s) => s.kind === 'hidden' && s.from === 1)).toBe(false);
+    expect(all.some((s) => s.kind === 'cm-md-tags-only')).toBe(false);
+  });
+
+  it('is off unless asked for', () => {
+    const { all } = render('Plan #school today');
+    expect(all.some((s) => s.kind === 'hidden')).toBe(false);
   });
 });
 

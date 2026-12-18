@@ -11,6 +11,7 @@
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
   import Menu from './Menu.svelte';
+  import { tagNames } from './tagNames.svelte';
 
   interface Props {
     sessionState: SessionState;
@@ -129,7 +130,7 @@
   const hasOutline = $derived(!!readOutline && !!onJump && headings >= 2 && !loading);
 
   interface MoreItem {
-    id: 'board' | 'titles' | 'find' | 'duplicate' | 'pin' | 'export' | 'delete';
+    id: 'board' | 'titles' | 'tagNames' | 'find' | 'duplicate' | 'pin' | 'export' | 'delete';
     label: string;
     icon: IconName;
     run: () => void;
@@ -156,6 +157,14 @@
         label: titlesOnly ? 'Show whole tiles' : 'Titles only',
         icon: 'titles',
         run: onTitlesOnly,
+      });
+    }
+    if (boardView === 'board' || boardView === 'story') {
+      items.push({
+        id: 'tagNames',
+        label: tagNames.shown ? 'Hide tag names' : 'Show tag names',
+        icon: 'tag',
+        run: tagNames.toggle,
       });
     }
     if (onFind) items.push({ id: 'find', label: 'Find in note', icon: 'search', run: onFind });

@@ -8,6 +8,8 @@
   import { getContext, onDestroy, onMount } from 'svelte';
   import { bodyForFile } from '../editor/board';
   import { cardRules } from '../editor/cardRules';
+  import { hideTagNames } from '../editor/livePreview';
+  import { withoutTags } from '../editor/tags';
   import { createEditor, type Editor } from '../editor/setup';
   import type { TagSuggestion } from '../editor/tagComplete';
 
@@ -16,13 +18,24 @@
     readOnly: boolean;
     /** Shown when the body is empty. */
     hint?: string;
+    /** Hide `#tag` names except on the line with the cursor (cards and tiles). */
+    hideTags?: boolean;
     onChange: (text: string) => void;
     onFocus: (editor: Editor) => void;
     onDestroyed: (editor: Editor) => void;
     onSave: () => void;
   }
 
-  let { text, readOnly, hint = '', onChange, onFocus, onDestroyed, onSave }: Props = $props();
+  let {
+    text,
+    readOnly,
+    hint = '',
+    hideTags = false,
+    onChange,
+    onFocus,
+    onDestroyed,
+    onSave,
+  }: Props = $props();
 
   /** Every tag in use, for autocomplete (from the workspace). */
   const tags = getContext<(() => TagSuggestion[]) | undefined>('tags');
@@ -72,7 +85,7 @@
       doc: text,
       readOnly,
       variant: 'card',
-      extensions: [cardRules(readOnly ? '' : hint)],
+      extensions: [cardRules(readOnly ? '' : hint), hideTagNames(hideTags)],
       ...(tags ? { tags } : {}),
       ...(history ? { history } : {}),
       onChange: () => {
@@ -116,6 +129,11 @@
     editor.setText(incoming);
   });
 
+  $effect(() => {
+    const hide = hideTags;
+    editor?.hideTagNames(hide);
+  });
+
   onDestroy(() => {
     watcher?.disconnect();
     if (!editor) return;
@@ -127,7 +145,8 @@
 <div class="card-body" bind:this={el}>
   {#if !ready}
     <!-- Sized like the editor's text, so little moves when the editor takes over. -->
-    <div class="plain" class:hint={!text}>{text || (readOnly ? '' : hint)}</div>
+    <!-- prettier-ignore -->
+    <div class="plain" class:hint={!text}>{(hideTags ? withoutTags(text) : text) || (readOnly ? '' : hint)}</div>
   {/if}
 </div>
 
