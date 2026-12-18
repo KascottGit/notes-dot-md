@@ -21,7 +21,7 @@ How to work in this repo. **What to build is in `SPEC.md`, an index to one file 
 - Keep changes small and focused. Prefer editing existing modules over adding new layers of abstraction.
 - **Keep it token-light.** One session per task. Find code with `grep` and read the range you need, not whole large files. While working, run only the tests you touch (`npx vitest run <file>`). A stop hook (`.claude/hooks/checks.sh`) runs the type check, lint and all tests when you finish and stays silent if they pass, so don't also run them yourself at the end.
 - Sonnet is enough for most tasks. Use Opus, and a second look at the diff by a fresh sub-agent, for what can lose text: `store/noteSession.ts`, `editor/merge.ts`, `drive/`, and the opening, creating and saving in `ui/Workspace.svelte`.
-- Commits: Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
+- Commits: Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`). The owner is the author (set by the SessionStart hook `.claude/hooks/git-author.sh`); Claude is named in the Co-Authored-By line.
 
 ## Code layout
 
