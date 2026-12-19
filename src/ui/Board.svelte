@@ -367,9 +367,13 @@
     });
   }
 
-  /** Touch screens, swipe right: move a card to the top of the last column (Done), with Undo. */
+  /** Touch screens, swipe right: move a card to the top of the last column (Done). */
   function moveToDone(ref: CardRef) {
-    const target = doneColumnIndex(board);
+    moveToColumn(ref, doneColumnIndex(board));
+  }
+
+  /** Move a card to the top of another column, with Undo. */
+  function moveToColumn(ref: CardRef, target: number) {
     if (target < 0 || ref.column === target) return;
     const before = text;
     const after = moveCard(text, ref, { column: target, card: 0 });
@@ -829,8 +833,37 @@
             },
           ]
         : []),
+      ...(id && columns.length > 1
+        ? [
+            {
+              id: 'move',
+              label: 'Move to…',
+              icon: 'forward' as const,
+              run: () => moveMenu(id, anchor),
+            },
+          ]
+        : []),
       { id: 'delete', label: 'Delete card', icon: 'trash', run: () => remove(ref) },
     ]);
+  }
+
+  /** The card's Move to… menu: the columns the board shows, its own one marked. */
+  function moveMenu(id: string, anchor: HTMLElement) {
+    const ref = refOf(id);
+    openMenu(
+      'Move to',
+      anchor,
+      columns.map(({ column, index }) => ({
+        id: `column:${index}`,
+        label: column.title || 'Untitled',
+        icon: 'board' as const,
+        run: () => {
+          const now = refOf(id);
+          if (now) moveToColumn(now, index);
+        },
+      })),
+      ref ? `column:${ref.column}` : undefined,
+    );
   }
 
   /** Move a card (by key, as cards may move meanwhile) to the top or bottom of its column. */

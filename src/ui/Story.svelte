@@ -295,8 +295,44 @@
             },
           ]
         : []),
+      ...(key && chapters.length > 0
+        ? [
+            {
+              id: 'move',
+              label: 'Move to…',
+              icon: 'forward' as const,
+              run: () => moveMenu(key, anchor),
+            },
+          ]
+        : []),
       { id: 'delete', label: 'Delete tile', icon: 'trash', run: () => removeTile(ref) },
     ]);
+  }
+
+  /** The tile's Move to… menu: the chapters (and the tiles before the first one), its own marked. */
+  function moveMenu(key: string, anchor: HTMLElement) {
+    const ref = refOf(key);
+    menu = {
+      label: 'Move to',
+      anchor,
+      centered: false,
+      current: ref ? `chapter:${ref.column}` : undefined,
+      items: story.columns.map((chapter, column) => ({
+        id: `chapter:${column}`,
+        label: column === 0 ? 'No chapter' : chapter.title || 'Untitled',
+        icon: 'text' as const,
+        run: () => {
+          const now = refOf(key);
+          if (!now || now.column === column) return;
+          const name = column === 0 ? 'the start' : chapter.title || 'Untitled';
+          change(
+            moveCard(text, now, { column, card: 0 }),
+            `Moved to ${name}`,
+            'The story changed since, so the tile stays where it is.',
+          );
+        },
+      })),
+    };
   }
 
   /** Move a tile (by key, as tiles may move meanwhile) to the top or bottom of its chapter. */
