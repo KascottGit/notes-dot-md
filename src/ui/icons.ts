@@ -50,6 +50,8 @@ export const ICONS = {
     '<rect x="4.5" y="3.5" width="15" height="5" rx="1.5"/><rect x="4.5" y="10.5" width="15" height="5" rx="1.5"/><path d="M4.5 20.5h15"/>',
   calendar:
     '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  toTop: '<path d="M5 4h14M12 20V9M7 13l5-5 5 5"/>',
+  toBottom: '<path d="M5 20h14M12 4v11M7 11l5 5 5-5"/>',
   sort: '<path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/>',
   // Format bar
   bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.4"/>',

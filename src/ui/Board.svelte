@@ -809,8 +809,39 @@
       ...(id
         ? [{ id: 'color', label: 'Color…', icon: 'tag' as const, run: () => colorMenu(id, anchor) }]
         : []),
+      ...(ref.card > 0
+        ? [
+            {
+              id: 'top',
+              label: 'Move to top',
+              icon: 'toTop' as const,
+              run: () => moveInColumn(id, 'top'),
+            },
+          ]
+        : []),
+      ...(ref.card < (board.columns[ref.column]?.cards.length ?? 0) - 1
+        ? [
+            {
+              id: 'bottom',
+              label: 'Move to bottom',
+              icon: 'toBottom' as const,
+              run: () => moveInColumn(id, 'bottom'),
+            },
+          ]
+        : []),
       { id: 'delete', label: 'Delete card', icon: 'trash', run: () => remove(ref) },
     ]);
+  }
+
+  /** Move a card (by key, as cards may move meanwhile) to the top or bottom of its column. */
+  function moveInColumn(id: string | undefined, where: 'top' | 'bottom') {
+    const ref = id ? refOf(id) : null;
+    const count = ref ? (board.columns[ref.column]?.cards.length ?? 0) : 0;
+    if (!ref || count < 2) return;
+    const next = moveCard(text, ref, { column: ref.column, card: where === 'top' ? 0 : count - 1 });
+    if (next === text) return;
+    onEdit(next);
+    onSave();
   }
 
   /** The card's color: its first tag, picked from the saved tags, or a new one. */
