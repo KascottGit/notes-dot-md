@@ -275,8 +275,36 @@
             },
           ]
         : []),
+      ...(ref.card > 0
+        ? [
+            {
+              id: 'top',
+              label: 'Move to top',
+              icon: 'toTop' as const,
+              run: () => moveInChapter(key, 'top'),
+            },
+          ]
+        : []),
+      ...(ref.card < (story.columns[ref.column]?.cards.length ?? 0) - 1
+        ? [
+            {
+              id: 'bottom',
+              label: 'Move to bottom',
+              icon: 'toBottom' as const,
+              run: () => moveInChapter(key, 'bottom'),
+            },
+          ]
+        : []),
       { id: 'delete', label: 'Delete tile', icon: 'trash', run: () => removeTile(ref) },
     ]);
+  }
+
+  /** Move a tile (by key, as tiles may move meanwhile) to the top or bottom of its chapter. */
+  function moveInChapter(key: string | undefined, where: 'top' | 'bottom') {
+    const ref = key ? refOf(key) : null;
+    const count = ref ? (story.columns[ref.column]?.cards.length ?? 0) : 0;
+    if (!ref || count < 2) return;
+    change(moveCard(text, ref, { column: ref.column, card: where === 'top' ? 0 : count - 1 }));
   }
 
   /** The menu item of a tile's color, its first tag (if saved). */
