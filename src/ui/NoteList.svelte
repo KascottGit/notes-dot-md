@@ -50,11 +50,9 @@
     error: string | null;
     onOpen: (note: Note) => void;
     onNew: (kind: NoteKind) => void;
-    /** "Import Word file…" in the New menu. */
-    onImportWord: () => void;
-    /** "Import files…" in the New menu. */
+    /** "From files…" in the New menu: markdown, text and Word files. */
     onImportFiles: () => void;
-    /** "Import folder…" in the New menu, where the browser can pick folders. */
+    /** "From folder…" in the New menu, where the browser can pick folders. */
     onImportFolder?: () => void;
     onSelectCategory: (id: string | null) => void;
     onSort: (sort: SortOrder) => void;
@@ -86,7 +84,6 @@
     error,
     onOpen,
     onNew,
-    onImportWord,
     onImportFiles,
     onImportFolder,
     onSelectCategory,
@@ -114,14 +111,32 @@
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
-  /** What the New button can make. */
+  /** What the New button can make, and import (SPEC "Import from the device"). */
   const NEW_ITEMS = $derived([
-    ...(['note', 'board', 'story'] as const).map((id) => ({ id, ...NOTE_KINDS[id] })),
-    { id: 'files', label: 'Import files…', icon: 'fileImport' } as const,
+    ...(['note', 'board', 'story'] as const).map((id) => ({
+      id,
+      ...NOTE_KINDS[id],
+      group: 'New',
+      hint: undefined,
+    })),
+    {
+      id: 'files',
+      label: 'From files…',
+      icon: 'fileImport',
+      group: 'Import',
+      hint: 'Markdown, text, Word',
+    } as const,
     ...(onImportFolder
-      ? [{ id: 'folder', label: 'Import folder…', icon: 'folderImport' } as const]
+      ? [
+          {
+            id: 'folder',
+            label: 'From folder…',
+            icon: 'folderImport',
+            group: 'Import',
+            hint: 'Markdown and text, as categories',
+          } as const,
+        ]
       : []),
-    { id: 'word', label: 'Import Word file…', icon: 'fileWord' } as const,
   ]);
   let newOpen = $state(false);
   let newButton = $state<HTMLButtonElement>();
@@ -433,15 +448,20 @@
           label="New"
           anchor={newButton}
           onSelect={(item) => {
-            if (item.id === 'word') onImportWord();
-            else if (item.id === 'files') onImportFiles();
+            if (item.id === 'files') onImportFiles();
             else if (item.id === 'folder') onImportFolder?.();
             else onNew(item.id);
           }}
           onClose={() => (newOpen = false)}
         >
           {#snippet item(it)}
-            <span class="new-item"><Icon name={it.icon} />{it.label}</span>
+            <span class="new-item">
+              <Icon name={it.icon} />
+              <span class="new-text">
+                {it.label}
+                {#if it.hint}<span class="new-hint">{it.hint}</span>{/if}
+              </span>
+            </span>
           {/snippet}
         </Menu>
       {/if}
@@ -716,6 +736,18 @@
     display: inline-flex;
     gap: 10px;
     align-items: center;
+  }
+
+  .new-text {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+  }
+
+  .new-hint {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
 
   .bar {

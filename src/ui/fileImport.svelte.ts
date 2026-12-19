@@ -1,7 +1,8 @@
 /**
  * Import from the device (SPEC "Import from the device"): markdown and text
  * files from the New menu's pickers or dropped on the page become notes,
- * with a progress toast and Undo.
+ * with a progress toast and Undo. Word files among them go to the Word
+ * import's dialog, one after another (SPEC "Import a Word file").
  */
 import type { DriveClient } from '../drive/client';
 import { folderContents, trashFolder, trashNote, type Category, type Note } from '../drive/notes';
@@ -14,6 +15,7 @@ import {
   type ImportResult,
 } from '../store/fileImport';
 import { errorText, type ToastMessage } from './messages';
+import { DOCX_TYPE, isWordFile } from './wordImport.svelte';
 
 interface FileImportHost {
   drive: DriveClient;
@@ -30,20 +32,18 @@ interface FileImportHost {
   added: (note: Note, text?: string) => void;
   /** Take notes out of the list (closing one that is open) before they go to the trash. */
   removing: (notes: Note[]) => Promise<void>;
-  /** A Word file picked on its own: the Word import's dialog. */
-  wordFile: (file: File) => void;
+  /** Word files picked or dropped: the Word import's dialog for each, in turn. */
+  wordFiles: (files: File[]) => void;
   toast: (toast: ToastMessage) => void;
 }
 
-/** What "Import files…" takes: markdown and text, and Word files (SPEC "Import a Word file"). */
-export const IMPORT_ACCEPT =
-  '.md,.markdown,.txt,text/markdown,text/plain,.docx,' +
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/** What "From files…" takes: markdown and text, and Word files (SPEC "Import a Word file"). */
+export const IMPORT_ACCEPT = `.md,.markdown,.txt,text/markdown,text/plain,.docx,${DOCX_TYPE}`;
 
 /** Types a browser may give markdown and text files while they are dragged. */
 const TEXT_TYPES = ['text/markdown', 'text/x-markdown', 'text/plain'];
 
-/** "Import folder…" is offered where the browser can pick folders: not on phones and tablets. */
+/** "From folder…" is offered where the browser can pick folders: not on phones and tablets. */
 export function canPickFolders(): boolean {
   return (
     typeof document !== 'undefined' &&
@@ -86,46 +86,62 @@ async function walk(dir: FileSystemDirectoryEntry, dirs: string[], out: ImportIt
 
 export function createFileImport(host: FileImportHost) {
   let running = false;
-  let dragging = $state(false);
+  /** What is being dragged over the page (where the browser says), for the outline's text. */
+  let dragging = $state<'notes' | 'word' | 'both' | null>(null);
   let dragEnd: ReturnType<typeof setTimeout> | undefined;
 
-  /** Picked with "Import files…" or "Import folder…" (whose files carry their path). */
+  /** Picked with "From files…" or "From folder…" (whose files carry their path). */
   function picked(files: File[]) {
     const items = files.map((file) => {
       // `Vault/Projects/a.md`: the picked folder's own name is left out.
       const parts = file.webkitRelativePath ? file.webkitRelativePath.split('/') : [file.name];
       return { file, name: file.name, size: file.size, dirs: parts.slice(1, -1) };
     });
-    const word = files.find((f) => /\.docx$/i.test(f.name));
-    const folder = files.some((f) => f.webkitRelativePath);
-    if (word && !folder && !items.some((i) => isImportableName(i.name))) {
-      host.wordFile(word);
-      return;
-    }
-    void start(items);
+    // A folder takes only markdown and text; other files in it are skipped.
+    if (files.some((f) => f.webkitRelativePath)) void start(items);
+    else void loose(items);
   }
 
-  /** Markdown or text files (or a file of a type the browser doesn't name) dragged over the page. */
+  /**
+   * Loose files, picked or dropped: each goes the way its kind says. The
+   * text files import together, then each Word file opens its dialog in
+   * turn; any other file is named in the final toast.
+   */
+  async function loose(items: ImportItem<File>[]) {
+    const word = items.filter((i) => isWordFile(i.file)).map((i) => i.file);
+    const text = items.filter((i) => !isWordFile(i.file) && isImportableName(i.name));
+    const other = items
+      .filter((i) => !isWordFile(i.file) && !isImportableName(i.name))
+      .map((i) => i.name);
+    if (text.length) await start(text, other);
+    else if (other.length) host.toast({ message: `Couldn't import ${names(other)}` });
+    if (word.length) host.wordFiles(word);
+  }
+
+  /** Markdown, text or Word files (or a file of a type the browser doesn't name) dragged over the page. */
   function dragOver(event: DragEvent) {
     if (event.defaultPrevented) return;
     const items = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (!items.some((i) => i.type === '' || TEXT_TYPES.includes(i.type))) return;
+    const text = items.some((i) => TEXT_TYPES.includes(i.type));
+    const word = items.some((i) => i.type === DOCX_TYPE);
+    if (!text && !word && !items.some((i) => i.type === '')) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    if (items.some((i) => TEXT_TYPES.includes(i.type))) {
-      dragging = true;
+    if (text || word) {
+      dragging = text && word ? 'both' : text ? 'notes' : 'word';
       // Dragover repeats while the file is over the page; it stops when it leaves.
       clearTimeout(dragEnd);
-      dragEnd = setTimeout(() => (dragging = false), 200);
+      dragEnd = setTimeout(() => (dragging = null), 200);
     }
   }
 
   /**
-   * A drop on the page, caught before the editor sees it: markdown and text
-   * files, and folders, are imported. Anything else (images) is left alone.
+   * A drop on the page, caught before the editor sees it (it would put the
+   * file in the note as text): markdown, text and Word files, and folders,
+   * are imported. Anything else on its own (images) is left alone.
    */
   function drop(event: DragEvent) {
-    dragging = false;
+    dragging = null;
     if (event.defaultPrevented) return;
     const transfer = event.dataTransfer;
     if (!transfer) return;
@@ -135,7 +151,7 @@ export function createFileImport(host: FileImportHost) {
       .map((i) => i.webkitGetAsEntry?.() ?? null);
     const files = [...transfer.files];
     const hasFolder = entries.some((e) => e?.isDirectory);
-    if (!hasFolder && !files.some((f) => isImportableName(f.name))) return;
+    if (!hasFolder && !files.some((f) => isImportableName(f.name) || isWordFile(f))) return;
     event.preventDefault();
     event.stopPropagation();
     // Still loading: nothing to import into yet, but the file stays out of the note.
@@ -150,7 +166,8 @@ export function createFileImport(host: FileImportHost) {
             else items.push(await fileItem(entry as FileSystemFileEntry, []));
           }
         } else {
-          for (const f of files) items.push({ file: f, name: f.name, size: f.size, dirs: [] });
+          await loose(files.map((f) => ({ file: f, name: f.name, size: f.size, dirs: [] })));
+          return;
         }
       } catch (err) {
         host.toast({ message: `Couldn't read the folder: ${errorText(err)}` });
@@ -160,7 +177,8 @@ export function createFileImport(host: FileImportHost) {
     })();
   }
 
-  async function start(items: ImportItem<File>[]) {
+  /** Import markdown and text files; `unknown` names picked files of no kind the app imports. */
+  async function start(items: ImportItem<File>[], unknown: string[] = []) {
     const rootId = host.rootId();
     const folderId = host.folderId();
     if (!rootId || !folderId) return;
@@ -172,10 +190,12 @@ export function createFileImport(host: FileImportHost) {
     const tooBig = plan.tooBig.length
       ? `over ${IMPORT_MAX_BYTES / 1024 / 1024} MB, not imported: ${names(plan.tooBig)}`
       : '';
+    const skipped = unknown.length ? `couldn't import ${names(unknown)}` : '';
     if (plan.notes.length === 0) {
+      const message = [skipped, tooBig].filter(Boolean).join(' · ');
       host.toast({
-        message: tooBig
-          ? tooBig[0]!.toUpperCase() + tooBig.slice(1)
+        message: message
+          ? message[0]!.toUpperCase() + message.slice(1)
           : 'No markdown or text files to import.',
       });
       return;
@@ -199,7 +219,9 @@ export function createFileImport(host: FileImportHost) {
     }
     const parts = [
       result.notes.length ? `Imported ${plural(result.notes.length)}` : '',
-      result.failed.length ? `couldn't import ${names(result.failed)}` : '',
+      result.failed.length || unknown.length
+        ? `couldn't import ${names([...result.failed, ...unknown])}`
+        : '',
       tooBig,
     ].filter(Boolean);
     const message = parts.join(' · ');

@@ -15,7 +15,7 @@
  * --drag   drag this file over the middle of the page (shows the Word drop outline), e.g.
  *          --drag src/editor/fixtures/sample.docx
  * --drop   drop this file in the middle of the page (on the open note, in a note scene)
- * --word   pick this .docx for "Import Word file…" first, which opens the import dialog (the
+ * --word   pick this .docx with "From files…" first, which opens the import dialog (the
  *          clicks then go to it), e.g. --word src/editor/fixtures/sample.docx --click Board --click Import
  *
  * Writes harness/shots/<scene>-<view>-<theme>.png and sheet.png (all of them,
@@ -162,7 +162,7 @@ try {
           );
         }
         if (values.word) {
-          await page.locator('input[type=file][accept^=".docx"]').setInputFiles(values.word);
+          await page.locator('input[type=file][accept^=".md"]').setInputFiles(values.word);
           await page.getByRole('dialog').waitFor({ timeout: 5000 });
         }
         for (const label of values.click) {

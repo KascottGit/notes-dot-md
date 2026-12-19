@@ -29,12 +29,9 @@ export const IMPORT_KINDS: { id: NoteKind; label: string }[] = [
   { id: 'story', label: 'Story' },
 ];
 
-const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-/** What the picker takes: `.docx` (on iPhone, from the Files app). */
-export const WORD_ACCEPT = `.docx,${DOCX_TYPE}`;
-
-const isWordFile = (file: File) => file.type === DOCX_TYPE || /\.docx$/i.test(file.name);
+export const isWordFile = (file: File) => file.type === DOCX_TYPE || /\.docx$/i.test(file.name);
 
 export function createWordImport(host: WordImportHost) {
   /** The file waiting in the dialog: its suggested title. */
@@ -43,45 +40,29 @@ export function createWordImport(host: WordImportHost) {
   /** The conversion, started as soon as the file is picked. */
   let converted: Promise<WordMarkdown> | null = null;
 
-  /** A Word file is being dragged over the page (where the browser says what it is). */
-  let dragging = $state(false);
-  let dragEnd: ReturnType<typeof setTimeout> | undefined;
+  /** Files waiting for the dialog, after the one in it (SPEC "Import a Word file"). */
+  const queue: File[] = [];
+  /** A file is being checked, before its dialog opens. */
+  let checking = false;
 
-  /**
-   * Dragging files over the page: a Word file (or a file of a type the
-   * browser doesn't name, as Safari does) may be dropped anywhere. Images
-   * are left to the editor and the card images dialog.
-   */
-  function dragOver(event: DragEvent) {
-    const items = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (pending || !items.some((i) => i.type === DOCX_TYPE || i.type === '')) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    if (items.some((i) => i.type === DOCX_TYPE)) {
-      dragging = true;
-      // Dragover repeats while the file is over the page; it stops when it leaves.
-      clearTimeout(dragEnd);
-      dragEnd = setTimeout(() => (dragging = false), 200);
-    }
+  /** Word files picked or dropped: each opens the dialog in turn. */
+  function picked(files: File[]) {
+    queue.push(...files);
+    if (!checking && !pending) void next();
   }
 
-  /**
-   * A drop on the page, caught before the editor sees it (it would put the
-   * file in the note as text): a Word file is imported like a picked one.
-   */
-  function drop(event: DragEvent) {
-    dragging = false;
-    const file = [...(event.dataTransfer?.files ?? [])].find(isWordFile);
-    if (!file || pending) return;
-    event.preventDefault();
-    event.stopPropagation();
-    void picked(file);
+  async function next() {
+    const file = queue.shift();
+    if (!file) return;
+    checking = true;
+    const opened = await check(file).finally(() => (checking = false));
+    if (!opened) void next();
   }
 
-  /** A file was picked: check it, start converting it, and ask for its title and type. */
-  async function picked(file: File) {
+  /** Check a file, start converting it, and ask for its title and type. False when it can't. */
+  async function check(file: File): Promise<boolean> {
     folderId = host.folderId();
-    if (!folderId) return;
+    if (!folderId) return false;
     // The import's code (and the libraries) load on first use.
     let problem: string | null;
     try {
@@ -93,11 +74,12 @@ export function createWordImport(host: WordImportHost) {
     }
     if (problem || !converted) {
       host.toast({ message: problem ?? "Can't read this file." });
-      return;
+      return false;
     }
     converted.catch(() => {});
     const name = file.name.replace(/\.docx$/i, '');
     pending = { title: titleFromFileName(uniqueFileName(name, host.namesIn(folderId))) };
+    return true;
   }
 
   /** The dialog's Import: an error to show in it, or null when the import has started. */
@@ -116,12 +98,14 @@ export function createWordImport(host: WordImportHost) {
     converted = null;
     pending = null;
     void run(doc, title.trim(), kind as NoteKind, folder);
+    void next();
     return null;
   }
 
   function cancel() {
     pending = null;
     converted = null;
+    void next();
   }
 
   async function run(doc: WordMarkdown, title: string, kind: NoteKind, folder: string) {
@@ -146,12 +130,7 @@ export function createWordImport(host: WordImportHost) {
     get pending() {
       return pending;
     },
-    get dragging() {
-      return dragging;
-    },
     picked,
-    dragOver,
-    drop,
     submit,
     cancel,
   };

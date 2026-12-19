@@ -86,7 +86,7 @@
   import { createNoteSearch } from './noteSearch.svelte';
   import { createRecentlyDeleted } from './recentlyDeleted.svelte';
   import { createSavedTags } from './savedTags.svelte';
-  import { createWordImport, IMPORT_KINDS, WORD_ACCEPT } from './wordImport.svelte';
+  import { createWordImport, IMPORT_KINDS } from './wordImport.svelte';
   import { canPickFolders, createFileImport, IMPORT_ACCEPT } from './fileImport.svelte';
 
   interface Props {
@@ -392,9 +392,6 @@
     toast: (t) => (toast = t),
   });
 
-  /** The New menu's "Import Word file…" picker. */
-  let wordPicker = $state<HTMLInputElement>();
-
   const wordImport = createWordImport({
     folderId: () => (folders ? (selectedCategory ?? folders.defaultId) : null),
     namesIn: (id) => notes.filter((n) => n.folderId === id).map((n) => n.name),
@@ -409,7 +406,7 @@
     toast: (t) => (toast = t),
   });
 
-  /** The New menu's "Import files…" and "Import folder…" pickers. */
+  /** The New menu's "From files…" and "From folder…" pickers. */
   let filesPicker = $state<HTMLInputElement>();
   let folderPicker = $state<HTMLInputElement>();
 
@@ -436,7 +433,7 @@
       const ids = new Set(gone.map((n) => n.id));
       notes = notes.filter((n) => !ids.has(n.id));
     },
-    wordFile: (file) => void wordImport.picked(file),
+    wordFiles: wordImport.picked,
     toast: (t) => (toast = t),
   });
 
@@ -1201,19 +1198,6 @@
   }}
 />
 <input
-  bind:this={wordPicker}
-  class="picker"
-  type="file"
-  accept={WORD_ACCEPT}
-  tabindex="-1"
-  onchange={(e) => {
-    const file = e.currentTarget.files?.[0];
-    e.currentTarget.value = '';
-    if (file) void wordImport.picked(file);
-  }}
-/>
-
-<input
   bind:this={filesPicker}
   class="picker"
   type="file"
@@ -1240,24 +1224,21 @@
 />
 
 <!--
-  Files dropped anywhere are imported, before the editor sees them (capture):
-  a Word file (SPEC "Import a Word file"), markdown and text files and folders
-  (SPEC "Import from the device").
+  Files dropped anywhere are imported, before the editor sees them (capture),
+  as if picked with "From files…" (SPEC "Import from the device"): markdown and
+  text files and folders as notes, Word files through the Word dialog.
 -->
-<svelte:window
-  ondragovercapture={(e) => {
-    wordImport.dragOver(e);
-    fileImport.dragOver(e);
-  }}
-  ondropcapture={(e) => {
-    wordImport.drop(e);
-    fileImport.drop(e);
-  }}
-/>
+<svelte:window ondragovercapture={fileImport.dragOver} ondropcapture={fileImport.drop} />
 
-{#if wordImport.dragging || fileImport.dragging}
+{#if fileImport.dragging}
   <div class="drop-import" aria-hidden="true">
-    <p>{wordImport.dragging ? 'Drop to import the Word file' : 'Drop to import as notes'}</p>
+    <p>
+      {fileImport.dragging === 'word'
+        ? 'Drop to import the Word file'
+        : fileImport.dragging === 'notes'
+          ? 'Drop to import as notes'
+          : 'Drop to import'}
+    </p>
   </div>
 {/if}
 
@@ -1280,7 +1261,6 @@
       error={listError}
       onOpen={(note) => openNote(note, false, true)}
       onNew={(kind) => newNote(kind)}
-      onImportWord={() => wordPicker?.click()}
       onImportFiles={() => filesPicker?.click()}
       onImportFolder={canPickFolders() ? () => folderPicker?.click() : undefined}
       onSelectCategory={(id) => (selectedCategory = id)}
