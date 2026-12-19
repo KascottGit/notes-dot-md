@@ -1,9 +1,10 @@
 <!--
-  Undo and Redo floating over the note, board or story on phones while the
-  format bar is hidden (SPEC "Undo and Redo on phones"): after a board drag, an
-  archive, or typing and closing the keyboard. Workspace renders it only when
-  there is something to undo or redo; CSS there hides it while a text field
-  has focus (the format bar then has its own Undo and Redo).
+  Undo and Redo floating over the note, board or story on phones (SPEC "Undo
+  and Redo on phones"), in place of the format bar's: above the bar while
+  typing, in the corner with the keyboard closed. Workspace renders it only
+  when there is something to undo or redo; CSS there hides it while a title or
+  other text field outside the editor has focus. `data-floating` tells the
+  editor and keyboardFit to keep the cursor above it.
 -->
 <script lang="ts">
   import IconButton from './IconButton.svelte';
@@ -16,9 +17,22 @@
   }
 
   let { canUndo, canRedo, onUndo, onRedo }: Props = $props();
+
+  function keepFocus(event: Event) {
+    event.preventDefault();
+  }
 </script>
 
-<div class="undo-pill" role="group" aria-label="Undo and redo">
+<!-- Tapping keeps the cursor and the keyboard where they are, like the format bar. -->
+<div
+  class="undo-pill"
+  role="toolbar"
+  aria-label="Undo and redo"
+  tabindex="-1"
+  data-floating
+  onmousedown={keepFocus}
+  onpointerdown={keepFocus}
+>
   <IconButton icon="undo" label="Undo" disabled={!canUndo} onclick={onUndo} />
   <IconButton icon="redo" label="Redo" disabled={!canRedo} onclick={onRedo} />
 </div>
@@ -33,7 +47,8 @@
       position: absolute;
       /* Clear of the overview strip at the right edge (24px). */
       right: 32px;
-      bottom: calc(16px + env(safe-area-inset-bottom));
+      /* Above the format bar while it shows (--format-bar, set in app.css). */
+      bottom: calc(16px + var(--format-bar, env(safe-area-inset-bottom)));
       z-index: 10;
       display: flex;
       border: 1px solid var(--border);
@@ -45,7 +60,7 @@
 
     /* While a toast shows (one line, 52px high), it moves up above it, like the list's New button. */
     :global(body:has(.toast)) .undo-pill {
-      bottom: calc(80px + env(safe-area-inset-bottom));
+      bottom: calc(80px + var(--format-bar, env(safe-area-inset-bottom)));
     }
   }
 </style>

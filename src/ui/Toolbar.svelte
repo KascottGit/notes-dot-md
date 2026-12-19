@@ -127,7 +127,7 @@
   <div class="scroll" class:disabled inert={disabled}>
     {#each history as b (b.id)}
       <button
-        class="tool"
+        class="tool history"
         aria-label={b.label}
         title={`${b.label} (${b.shortcut})`}
         onmousedown={keepFocus}
@@ -137,7 +137,7 @@
         <Icon name={b.id} />
       </button>
     {/each}
-    <span class="sep" aria-hidden="true"></span>
+    <span class="sep history" aria-hidden="true"></span>
     <button
       bind:this={menuButton}
       class="tool text"
@@ -325,9 +325,13 @@
     font-size: 0.75rem;
   }
 
-  /* Small screens: no shortcut hints in the heading menu. */
+  /*
+   * Small screens: no shortcut hints in the heading menu, and no Undo and
+   * Redo (they float over the text there, see UndoPill).
+   */
   @media (max-width: 899px) {
-    .kbd {
+    .kbd,
+    .history {
       display: none;
     }
   }

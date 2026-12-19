@@ -149,9 +149,12 @@ export function fitKeyboard(node: HTMLElement) {
     if (!caret || !box) return;
     const outer = box.getBoundingClientRect();
     const app = node.getBoundingClientRect();
+    // Buttons floating over the bottom of the text (UndoPill) hide what is under them.
+    const floating = node.querySelector('[data-floating]')?.getBoundingClientRect();
+    const covered = floating && floating.height > 0 ? floating.top : Infinity;
     const delta = revealDelta(caret, {
       top: outer.top,
-      bottom: Math.min(outer.bottom, app.bottom),
+      bottom: Math.min(outer.bottom, app.bottom, covered),
     });
     if (delta) box.scrollTop += delta;
   };

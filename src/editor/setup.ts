@@ -307,6 +307,17 @@ function minimalChange(doc: string, text: string) {
   return { from, to: endDoc, insert: text.slice(from, endText) };
 }
 
+/**
+ * Room CodeMirror keeps below the cursor when it scrolls it into view: on
+ * phones, the floating Undo and Redo (`data-floating`, UndoPill) cover the
+ * bottom of the note, board or story, so the cursor stays above them.
+ */
+const floatingMargin = EditorView.scrollMargins.of(() => {
+  const floating = document.querySelector<HTMLElement>('[data-floating]');
+  const height = floating?.getBoundingClientRect().height ?? 0;
+  return height > 0 ? { bottom: height + 24 } : null;
+});
+
 export function createEditor(options: EditorOptions): Editor {
   const editable = new Compartment();
 
@@ -317,6 +328,7 @@ export function createEditor(options: EditorOptions): Editor {
         history(),
         drawSelection(),
         EditorView.lineWrapping,
+        floatingMargin,
         markdownSupport(),
         syntaxHighlighting(codeHighlight),
         livePreview(),

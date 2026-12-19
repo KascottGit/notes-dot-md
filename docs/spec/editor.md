@@ -66,7 +66,7 @@ The format bar edits the markdown text through the same commands as the keyboard
 
 | Button | Type | Shortcut |
 | --- | --- | --- |
-| Undo / Redo | First in the bar, so they show without scrolling on phones. Same history as the keys | Ctrl+Z / Ctrl+Y (⌘Z / ⌘⇧Z) |
+| Undo / Redo | First in the bar at 900px and wider. Below that they float over the text instead (see Mobile, "Undo and Redo on phones"). Same history as the keys | Ctrl+Z / Ctrl+Y (⌘Z / ⌘⇧Z) |
 | Bold | Wrap `**` | Ctrl+B |
 | Italic | Wrap `*` | Ctrl+I |
 | Strikethrough | Wrap `~~` | Ctrl+Shift+X |

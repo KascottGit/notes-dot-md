@@ -1707,9 +1707,9 @@
       display: block;
     }
 
-    /* The floating Undo and Redo stay away while a text field has focus (the format bar has them). */
-    .main:has(:global(:is(input, textarea, [contenteditable='true']):focus)) > :global(.undo-pill),
-    .main > :global(.toolbar:focus-within) ~ :global(.undo-pill) {
+    /* The floating Undo and Redo stay away while a title or other field outside the editor has focus. */
+    .main:has(:global(:is(input, textarea, [contenteditable='true']:not(.cm-content)):focus))
+      > :global(.undo-pill) {
       display: none;
     }
 

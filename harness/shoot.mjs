@@ -5,9 +5,9 @@
  *   npm run shots -- --scene note --click "More" --click "Tags"
  *
  * --scene  list, note, board, story, long, readonly, loading, loading-board, empty, typing,
- *          typing-board, edited, edited-board (default: all); the typing scenes put the cursor in
- *          the note or a card body first (on phones that shows the format bar at the bottom); the
- *          edited scenes type there and leave the text (on phones that shows Undo and Redo)
+ *          typing-board, edited, edited-board (default: all); these type a word in the note or a
+ *          card body first; the typing scenes keep the cursor there (on phones: the format bar
+ *          at the bottom, Undo and Redo above it), the edited ones leave the text
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
  * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
@@ -125,10 +125,8 @@ try {
         });
         await page.goto(base + SCENES[scene], { waitUntil: 'networkidle' });
         if (FOCUS[scene]) await page.locator(FOCUS[scene]).first().click({ timeout: 5000 });
-        if (scene.startsWith('edited')) {
-          await page.keyboard.type(' edited');
-          await page.evaluate(() => document.activeElement?.blur());
-        }
+        if (FOCUS[scene]) await page.keyboard.type(' edited');
+        if (scene.startsWith('edited')) await page.evaluate(() => document.activeElement?.blur());
         for (const type of ['drag', 'drop']) {
           if (!values[type]) continue;
           const name = values[type].split('/').pop();
