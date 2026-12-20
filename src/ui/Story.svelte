@@ -250,13 +250,13 @@
       'Add',
       anchor,
       [
-        { id: 'tile', label: 'Text Tile', icon: 'plus', run: () => void addTile(column, after) },
         {
           id: 'chapter',
           label: 'Heading',
-          icon: 'text',
+          icon: 'heading',
           run: () => void addChapter(column, after),
         },
+        { id: 'tile', label: 'Text Tile', icon: 'text', run: () => void addTile(column, after) },
       ],
       true,
     );

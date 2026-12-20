@@ -42,6 +42,8 @@ export const ICONS = {
   // Boards: open as board / open as text, due date
   board: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15M14.5 4.5v15"/>',
   text: '<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>',
+  /** A story's chapter heading: one line. */
+  heading: '<path d="M5 12h14"/>',
   /** A story's tiles collapsed to their titles. */
   titles:
     '<rect x="4" y="4.5" width="16" height="4" rx="1.2"/><rect x="4" y="10" width="16" height="4" rx="1.2"/><rect x="4" y="15.5" width="16" height="4" rx="1.2"/>',
