@@ -315,11 +315,11 @@
         <span class="outline" bind:this={outlineButton}>
           <IconButton
             icon="outline"
-            label={boardShown ? 'Columns' : boardView === 'story' ? 'Chapters' : 'Outline'}
+            label={boardShown ? 'Columns' : boardView === 'story' ? 'Headings' : 'Outline'}
             title={boardShown
               ? 'Jump to a column'
               : boardView === 'story'
-                ? 'Jump to a chapter'
+                ? 'Jump to a heading'
                 : 'Outline: jump to a heading'}
             onclick={() => {
               exportOpen = false;
@@ -396,7 +396,7 @@
   <div class="more-menu">
     <Menu
       items={outlineItems}
-      label={boardShown ? 'Columns' : boardView === 'story' ? 'Chapters' : 'Outline'}
+      label={boardShown ? 'Columns' : boardView === 'story' ? 'Headings' : 'Outline'}
       anchor={outlineButton}
       current={outlineCurrent}
       focusOnOpen

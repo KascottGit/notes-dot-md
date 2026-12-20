@@ -200,7 +200,7 @@
 
   function removeChapter(column: number) {
     const title = story.columns[column]?.title ?? '';
-    change(deleteChapter(text, column), `Chapter "${title}" deleted, its tiles kept`);
+    change(deleteChapter(text, column), `Heading "${title}" deleted, its tiles kept`);
   }
 
   // ---------------------------------------------------------- Menus
@@ -319,7 +319,7 @@
       current: ref ? `chapter:${ref.column}` : undefined,
       items: story.columns.map((chapter, column) => ({
         id: `chapter:${column}`,
-        label: column === 0 ? 'No chapter' : chapter.title || 'Untitled',
+        label: column === 0 ? 'No heading' : chapter.title || 'Untitled',
         icon: 'text' as const,
         run: () => {
           const now = refOf(key);
@@ -365,8 +365,8 @@
   }
 
   function chapterMenu(column: number, anchor: HTMLElement) {
-    openMenu('Chapter', anchor, [
-      { id: 'delete', label: 'Delete chapter', icon: 'trash', run: () => removeChapter(column) },
+    openMenu('Heading', anchor, [
+      { id: 'delete', label: 'Delete heading', icon: 'trash', run: () => removeChapter(column) },
     ]);
   }
 
@@ -710,7 +710,7 @@
   <div class="plus" bind:this={spots[at]}>
     <IconButton
       icon="plus"
-      label="Add a tile or chapter here"
+      label="Add a heading or text tile here"
       title="Add"
       onclick={() => {
         const button = spots[at]?.querySelector('button');
@@ -797,7 +797,7 @@
               <InlineName
                 bind:this={chapterNames[ci]}
                 value={chapter.title}
-                label="Chapter title"
+                label="Heading title"
                 readonly={readOnly}
                 wrap
                 onCommit={(title) => renameChapterAt(ci, title)}
@@ -808,7 +808,7 @@
               <span class="chapter-more" bind:this={spots[at]}>
                 <IconButton
                   icon="more"
-                  label={`More for chapter ${chapter.title}`}
+                  label={`More for heading ${chapter.title}`}
                   title="More"
                   onclick={() => spots[at] && chapterMenu(ci, spots[at])}
                 />
