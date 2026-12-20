@@ -250,10 +250,10 @@
       'Add',
       anchor,
       [
-        { id: 'tile', label: 'Tile', icon: 'plus', run: () => void addTile(column, after) },
+        { id: 'tile', label: 'Text Tile', icon: 'plus', run: () => void addTile(column, after) },
         {
           id: 'chapter',
-          label: 'Chapter',
+          label: 'Heading',
           icon: 'text',
           run: () => void addChapter(column, after),
         },
@@ -934,14 +934,14 @@
     padding: 0 0 12px;
   }
 
-  /* One column, 640–720px wide; the whole width on phones. */
+  /* One column, at most 1040px wide; the whole width on phones. */
   .stack {
     /* Tiles' corners, for the swipe-to-delete strip behind them (SwipeItem). */
     --swipe-radius: 10px;
     position: relative;
     display: flex;
     flex-direction: column;
-    max-width: 720px;
+    max-width: 1040px;
     margin: 0 auto;
     padding: 12px 16px 48px;
   }
