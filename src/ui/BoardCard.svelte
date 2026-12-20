@@ -38,7 +38,7 @@
     optionalTitle?: boolean;
     /** Story tiles: the tag whose saved color the tile shows (its first tag). */
     colorTag?: string | undefined;
-    /** Only the title row ("Titles only" in a story). */
+    /** Only the title row ("Titles only" in a board or story). */
     collapsed?: boolean;
     /** Touch screens, swipe left to right: move the card to the top of this column (Done). */
     toDone?: { title: string; run: () => void } | null;

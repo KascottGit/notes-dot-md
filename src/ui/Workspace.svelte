@@ -1315,10 +1315,8 @@
         boardView={layoutKind ? (layoutMode ? layoutKind : 'text') : null}
         layoutKind={layoutKind ?? 'board'}
         onToggleBoard={opening ? undefined : toggleBoard}
-        titlesOnly={story?.isTitlesOnly() ?? false}
-        onTitlesOnly={layoutMode && layoutKind === 'story' && !opening
-          ? () => story?.toggleTitlesOnly()
-          : undefined}
+        titlesOnly={layoutView?.isTitlesOnly() ?? false}
+        onTitlesOnly={layoutMode && !opening ? () => layoutView?.toggleTitlesOnly() : undefined}
       />
       {#if opening}
         <!-- Shown already, so nothing jumps when the text arrives. -->

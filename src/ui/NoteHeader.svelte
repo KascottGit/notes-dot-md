@@ -50,9 +50,9 @@
     /** What a board or story is, for the switch back from its text. */
     layoutKind?: 'board' | 'story';
     onToggleBoard?: () => void;
-    /** The story view: every tile shows only its title. */
+    /** The board or story view: every card or tile shows only its title. */
     titlesOnly?: boolean;
-    /** The story view: switch "Titles only" on or off. */
+    /** The board or story view: switch "Titles only" on or off. */
     onTitlesOnly?: (() => void) | undefined;
     /** Wider screens: the note list is shown (false: hidden). */
     sidebarOpen?: boolean;
@@ -156,10 +156,12 @@
         run: onToggleBoard,
       });
     }
-    if (boardView === 'story' && onTitlesOnly) {
+    if (boardView && boardView !== 'text' && onTitlesOnly) {
       items.push({
         id: 'titles',
-        label: titlesOnly ? 'Show whole tiles' : 'Titles only',
+        label: titlesOnly
+          ? `Show whole ${boardView === 'story' ? 'tiles' : 'cards'}`
+          : 'Titles only',
         icon: 'titles',
         run: onTitlesOnly,
       });

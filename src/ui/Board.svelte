@@ -97,6 +97,18 @@
   const shown = (card: Board['columns'][number]['cards'][number]) =>
     !tagFilter || hasTag(card, tagFilter);
 
+  /** Every card collapsed to its title row, for reordering a long board. Not saved. */
+  let titlesOnly = $state(false);
+
+  export function isTitlesOnly(): boolean {
+    return titlesOnly;
+  }
+
+  export function toggleTitlesOnly() {
+    titlesOnly = !titlesOnly;
+    menu = null;
+  }
+
   /**
    * A key per card that stays with it when cards above it come or go, so a
    * card (and its editor) is moved, not built again (see `cardKeys`).
@@ -912,6 +924,7 @@
   let versionCount = 0;
   const stripVersion = $derived.by(() => {
     void text;
+    void titlesOnly;
     void tagFilter;
     return ++versionCount;
   });
@@ -1112,6 +1125,7 @@
                   onDelete={() => remove(ref)}
                   onMore={(anchor) => cardMenu(ref, anchor)}
                   colorTag={card.tags[0]}
+                  collapsed={titlesOnly}
                   onAttach={() => openImages(ref)}
                   toDone={ci === doneColumnIndex(board)
                     ? null
