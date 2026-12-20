@@ -208,4 +208,19 @@ body {
   .shell:not([data-keyboard]):has(.main > .toolbar:focus-within) {
     --format-bar: calc(49px + env(safe-area-inset-bottom));
   }
+  /*
+   * Toasts sit above what floats at the bottom of the screen, which stays put:
+   * the list's New button (56px) or the note's Undo and Redo (46px), plus a 12px gap.
+   */
+  .shell:has(.workspace[data-view='list'] .new-wrap) {
+    --toast-lift: 68px;
+  }
+
+  .shell:has(.workspace[data-view='editor'] .undo-pill) {
+    --toast-lift: 58px;
+  }
+
+  dialog {
+    --toast-lift: 0px;
+  }
 }

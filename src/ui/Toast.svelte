@@ -1,7 +1,7 @@
 <!--
   A short message at the bottom of the screen, with an optional action like Undo.
-  Its height (52px) is also in NoteList.svelte, whose phone New button moves up
-  above it.
+  On phones it sits above the floating New button or Undo and Redo
+  (--toast-lift, set in app.css).
 -->
 <script lang="ts">
   interface Props {
@@ -55,8 +55,9 @@
     position: fixed;
     /* Undo the browser's popover defaults (centered, bordered). */
     inset: auto;
-    /* Above the phone format bar while it shows (--format-bar, set in app.css). */
-    bottom: calc(16px + var(--format-bar, env(safe-area-inset-bottom)));
+    /* Above the phone format bar and floating buttons (--format-bar, --toast-lift, set in app.css). */
+    bottom: calc(16px + var(--format-bar, env(safe-area-inset-bottom)) + var(--toast-lift, 0px));
+    transition: bottom 180ms ease;
     left: 50%;
     margin: 0;
     border: 0;

@@ -699,12 +699,6 @@
       right: 16px;
       bottom: calc(16px + env(safe-area-inset-bottom));
       z-index: 10;
-      transition: bottom 180ms ease;
-    }
-
-    /* While a toast shows (one line, 52px high), the button moves up above it. */
-    :global(body:has(.toast)) .new-wrap {
-      bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
     .new {

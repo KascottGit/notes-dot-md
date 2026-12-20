@@ -57,10 +57,5 @@
       box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
       transition: bottom 180ms ease;
     }
-
-    /* While a toast shows (one line, 52px high), it moves up above it, like the list's New button. */
-    :global(body:has(.toast)) .undo-pill {
-      bottom: calc(80px + var(--format-bar, env(safe-area-inset-bottom)));
-    }
   }
 </style>
