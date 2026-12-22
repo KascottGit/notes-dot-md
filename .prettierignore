@@ -5,4 +5,5 @@ package-lock.json
 # Hand-written docs; keep their formatting as authored.
 SPEC.md
 CLAUDE.md
+.claude/rules/
 docs/
