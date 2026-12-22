@@ -3,7 +3,10 @@
     "allow": [
       "Bash(npm ci)",
       "Bash(npm run check)",
+      "Bash(npm run -s check)",
       "Bash(npm run lint)",
+      "Bash(npm run -s lint)",
+      "Bash(npm run -s test)",
       "Bash(npm run format)",
       "Bash(npm run build)",
       "Bash(npm run shots)",
@@ -45,5 +48,9 @@
         ]
       }
     ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
   }
 }
