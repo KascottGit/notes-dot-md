@@ -166,13 +166,15 @@
     color: var(--text-muted);
   }
 
+  /* The rows' hover reaches into the dialog's padding; the scroll box must too, or it clips them. */
   .lists {
     min-height: 0;
+    margin-left: -12px;
     overflow-y: auto;
   }
 
   ul {
-    margin: 4px 0 0 -12px;
+    margin: 4px 0 0;
     padding: 0;
     list-style: none;
   }
@@ -198,6 +200,9 @@
     text-align: left;
     cursor: pointer;
     transition: background-color 120ms ease;
+    /* A long press on a phone doesn't select the tag's text. */
+    -webkit-touch-callout: none;
+    user-select: none;
   }
 
   .row:hover {
@@ -226,7 +231,7 @@
   }
 
   h3 {
-    margin: 12px 0 0;
+    margin: 12px 0 0 12px;
     color: var(--text-muted);
     font-size: 0.8125rem;
     font-weight: 600;
