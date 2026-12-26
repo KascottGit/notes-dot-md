@@ -1,6 +1,6 @@
 # notes.md — Spec
 
-What the app does and how it is built: features, storage, stack, milestones and what is still to do. How to work in the repo (golden rules, code layout, UI rules, testing) is in `CLAUDE.md`; setup and deployment are in `README.md`. Each topic lives in one of these files only. The details per topic are in `docs/spec/`.
+What the app does and how it is built: features, storage, stack, milestones and what is still to do. How to work in the repo (golden rules, code layout, testing) is in `CLAUDE.md`, and the UI rules are in `.claude/rules/ui.md`; setup and deployment are in `README.md`. Each topic lives in one of these files only. The details per topic are in `docs/spec/`.
 
 ## Overview
 

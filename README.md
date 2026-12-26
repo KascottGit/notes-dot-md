@@ -11,7 +11,7 @@ Each topic lives in one place:
 - **This README:** setting up, developing and deploying.
 - [`SPEC.md`](SPEC.md): what the app does and how it is built: overview, stack, milestones, to do, and an index to the details per topic in `docs/spec/`.
 - [`docs/tasks/TEMPLATE.md`](docs/tasks/TEMPLATE.md): the one-page plan for a larger feature.
-- [`CLAUDE.md`](CLAUDE.md): how to work in this repo (rules, code layout, conventions, UI rules, testing). Used by Claude Code.
+- [`CLAUDE.md`](CLAUDE.md): how to work in this repo (rules, code layout, conventions, testing), with the UI rules in [`.claude/rules/ui.md`](.claude/rules/ui.md). Used by Claude Code.
 
 ## Development
 
