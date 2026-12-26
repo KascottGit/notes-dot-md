@@ -219,18 +219,17 @@
           class:tagged={mark.tag !== undefined}
           data-tag={mark.tag?.toLowerCase()}
           style:top="{mark.top * 100}%"
-          style:width="{width(mark.level)}px"
+          style:width="{width(mark.level) + (i === now.current ? 4 : 0)}px"
         ></div>
       {/each}
     </div>
     {#if named !== null && now.marks[named]}
       {@const mark = now.marks[named]!}
-      <!-- Colored like its mark: the tag's color, or the accent for the current section. -->
+      <!-- Colored like its mark: the tag's color, or plain. -->
       <div
         class="label"
         class:bubble={scrubbing}
         class:tagged={mark.tag !== undefined}
-        class:current={mark.tag === undefined && named === now.current}
         data-tag={mark.tag?.toLowerCase()}
         style:top="{namedAt}px"
       >
@@ -284,8 +283,11 @@
     opacity: 1;
   }
 
+  /* The current section keeps its color and stands out by size. */
   .mark.current {
-    background: var(--accent);
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 2px;
     opacity: 1;
   }
 
@@ -308,16 +310,11 @@
     pointer-events: none;
   }
 
-  .label.tagged,
-  .label.current {
+  .label.tagged {
     --label-color: var(--tag-color, var(--accent));
     border-color: color-mix(in srgb, var(--label-color) 45%, var(--border));
     background: color-mix(in srgb, var(--label-color) 14%, var(--bg));
     color: var(--label-color);
-  }
-
-  .label.current {
-    --label-color: var(--accent);
   }
 
   /* Scrubbing: a bigger bubble, clear of the finger. */
