@@ -72,6 +72,10 @@
     tagColors: TagColors;
     /** Ask for a new tag (saved with a color); `use` gets it once it is saved. */
     onNewTag: (use: (tag: string) => void) => void;
+    /** Save a tag that is in the text but has no color yet, with the next free color. */
+    onSaveTag: (tag: string) => void;
+    /** Open the Tags list. */
+    onEditTags: () => void;
   }
 
   let {
@@ -84,6 +88,8 @@
     imagesFolder,
     tagColors,
     onNewTag,
+    onSaveTag,
+    onEditTags,
   }: Props = $props();
 
   const board = $derived(parseBoard(text));
@@ -94,6 +100,10 @@
   /** Show only cards with this tag (without `#`); null shows all. */
   let tagFilter = $state<string | null>(null);
   const tags = $derived(filterTags(board, Object.keys(tagColors), tagFilter));
+  /** Tags on cards that have no color yet, lower case. */
+  const unsavedTags = $derived([
+    ...new Set(tags.map((t) => t.tag.toLowerCase()).filter((t) => !(t in tagColors))),
+  ]);
   const shown = (card: Board['columns'][number]['cards'][number]) =>
     !tagFilter || hasTag(card, tagFilter);
 
@@ -803,7 +813,7 @@
 
   // ---------------------------------------------------------- Card menu and colors
 
-  /** A card's ⋯ menu (or its Color… menu), placed under its button. */
+  /** A card's ⋯ menu (or its Tag… menu), placed under its button. */
   let menu = $state<{
     label: string;
     items: ActionItem[];
@@ -823,7 +833,7 @@
     const id = cardKey[ref.column]?.[ref.card]?.key;
     openMenu('Card', anchor, [
       ...(id
-        ? [{ id: 'color', label: 'Color…', icon: 'tag' as const, run: () => colorMenu(id, anchor) }]
+        ? [{ id: 'color', label: 'Tag…', icon: 'tag' as const, run: () => colorMenu(id, anchor) }]
         : []),
       ...(ref.card > 0
         ? [
@@ -898,7 +908,11 @@
       anchor,
       colorItems(
         tagColors,
-        (tag) => colorCard(id, tag),
+        unsavedTags,
+        (tag) => {
+          if (!(tag in tagColors)) onSaveTag(tag);
+          colorCard(id, tag);
+        },
         () => onNewTag((tag) => colorCard(id, tag)),
       ),
       colorCurrent(first),
@@ -1012,12 +1026,7 @@
             />
           {/each}
           {#if !readOnly}
-            <Chip
-              label="+ Tag"
-              variant="add"
-              ariaLabel="New tag"
-              onclick={() => onNewTag(() => {})}
-            />
+            <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
           {/if}
         </ChipRow>
       </div>

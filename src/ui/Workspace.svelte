@@ -498,6 +498,10 @@
         .map((tag) => ({ tag, saved: false })),
     ];
   }
+  function openTags() {
+    tags.expanded = null;
+    tags.open = true;
+  }
   // Board cards have their own small editors; they get the tags from here.
   setContext('tags', tagSuggestions);
 
@@ -1309,10 +1313,7 @@
               }}
         onJump={(heading) =>
           layoutMode ? layoutView?.jumpTo(heading) : editor?.jumpTo(heading, finePointer.matches)}
-        onTags={() => {
-          tags.expanded = null;
-          tags.open = true;
-        }}
+        onTags={openTags}
         boardView={layoutKind ? (layoutMode ? layoutKind : 'text') : null}
         layoutKind={layoutKind ?? 'board'}
         onToggleBoard={opening ? undefined : toggleBoard}
@@ -1367,6 +1368,8 @@
           useNewTag = use;
           tags.adding = true;
         }}
+        onSaveTag={(tag) => tags.color(tag)}
+        onEditTags={openTags}
       />
     {:else if headerState && !opening && layoutMode}
       <Board
@@ -1385,6 +1388,8 @@
           useNewTag = use;
           tags.adding = true;
         }}
+        onSaveTag={(tag) => tags.color(tag)}
+        onEditTags={openTags}
       />
     {/if}
     {#if headerState && !opening && !headerState.readOnly && (undoState.undo || undoState.redo)}
@@ -1428,7 +1433,12 @@
   colors={tags.colors}
   kind={layoutKind ?? 'note'}
   bind:expanded={tags.expanded}
-  onPick={tags.pick}
+  unsaved={tags.open
+    ? tagSuggestions()
+        .filter((t) => !t.saved)
+        .map((t) => t.tag.toLowerCase())
+    : []}
+  onPick={tags.color}
   onAdd={() => (tags.adding = true)}
   onRemove={tags.remove}
   onClose={() => (tags.open = false)}

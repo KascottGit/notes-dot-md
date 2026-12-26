@@ -3,14 +3,19 @@
   every "pick one of these" row, inside a ChipRow.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons';
+
   interface Props {
     label: string;
     /** Shown after the label, muted. */
     count?: number | undefined;
     /** The current choice: filled with the accent color. */
     active?: boolean;
-    /** 'add': a quiet "+ Something" chip at the end of the row. */
+    /** 'add': a quiet chip at the end of the row ("+ Category", "Edit tags"). */
     variant?: 'default' | 'add';
+    /** An icon before the label. */
+    icon?: IconName | undefined;
     title?: string | undefined;
     ariaLabel?: string | undefined;
     disabled?: boolean;
@@ -31,6 +36,7 @@
     count,
     active = false,
     variant = 'default',
+    icon,
     title,
     ariaLabel,
     disabled = false,
@@ -58,6 +64,7 @@
   {disabled}
   {onclick}
 >
+  {#if icon}<Icon name={icon} size={16} />{/if}
   <span class="label">{label}</span>
   {#if count !== undefined}<span class="count">{count}</span>{/if}
 </button>

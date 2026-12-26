@@ -1,12 +1,12 @@
 <!--
   The Tags list (SPEC "Tags"): the open note's or board's saved tags, each
-  with its color. They are suggested while typing in it. Tapping a tag shows the color
-  swatches; a pick applies at once. Add and remove are here too.
+  with its color, then the tags in its text that have none yet. Tapping a tag
+  shows the color swatches; a pick applies at once (and saves an uncolored
+  tag). Add and remove are here too.
 -->
 <script lang="ts">
   import { savedTags, type TagColor, type TagColors } from '../store/tagColors';
   import type { Snippet } from 'svelte';
-  import Icon from './Icon.svelte';
   import SwipeItem from './SwipeItem.svelte';
   import IconButton from './IconButton.svelte';
   import TagSwatches from './TagSwatches.svelte';
@@ -14,6 +14,8 @@
   interface Props {
     open: boolean;
     colors: TagColors;
+    /** Tags in the text that aren't saved, lower case, most used first. */
+    unsaved?: readonly string[];
     /** What is open, for the wording. */
     kind?: 'note' | 'board' | 'story';
     /** The tag whose swatches show, or null. */
@@ -29,6 +31,7 @@
   let {
     open,
     colors,
+    unsaved = [],
     kind = 'note',
     expanded = $bindable(null),
     onPick,
@@ -48,56 +51,80 @@
   });
 </script>
 
+{#snippet row(tag: string)}
+  <button
+    class="row"
+    aria-expanded={expanded === tag}
+    title={`#${tag}: choose a color`}
+    onclick={() => (expanded = expanded === tag ? null : tag)}
+  >
+    <span class="name"
+      ><span class="tag" class:unsaved={!colors[tag]} data-tag={tag}>#{tag}</span></span
+    >
+    <span class="dot" class:unsaved={!colors[tag]} data-tag={tag}></span>
+  </button>
+{/snippet}
+
+{#snippet swatches(tag: string)}
+  {#if expanded === tag}
+    <div class="swatches">
+      <TagSwatches
+        current={colors[tag]}
+        label={`Color for #${tag}`}
+        onPick={(c) => onPick(tag, c)}
+      />
+    </div>
+  {/if}
+{/snippet}
+
 <dialog bind:this={dialog} onclose={onClose} aria-labelledby="tags-dialog-title">
   <div class="head">
     <h2 id="tags-dialog-title">Tags</h2>
     <IconButton icon="plus" label="Add tag" onclick={onAdd} />
     <IconButton icon="close" label="Close" onclick={onClose} />
   </div>
-  {#if tags.length === 0}
+  {#if tags.length === 0 && unsaved.length === 0}
     <p class="empty">
       No saved tags in this {kind} yet. Add one to give it a color and have it suggested while you type
       here.
     </p>
   {:else}
-    <ul>
-      {#each tags as tag (tag)}
-        {@const color = colors[tag]}
-        <li>
-          <!-- Touch: swipe left for Delete, as in the note list. Mouse: trash on hover. -->
-          <SwipeItem onDelete={() => onRemove(tag)}>
-            <div class="line reveal-host">
-              <button
-                class="row"
-                aria-expanded={expanded === tag}
-                title={`#${tag}: choose a color`}
-                onclick={() => (expanded = expanded === tag ? null : tag)}
-              >
-                <span class="name"><span class="tag" data-tag={tag}>#{tag}</span></span>
-                <Icon name="chevronDown" size={16} />
-              </button>
-              <span class="reveal mouse-only">
-                <IconButton
-                  icon="trash"
-                  label={`Remove #${tag}`}
-                  title="Remove from saved tags"
-                  onclick={() => onRemove(tag)}
-                />
-              </span>
-            </div>
-          </SwipeItem>
-          {#if expanded === tag}
-            <div class="swatches">
-              <TagSwatches
-                current={color}
-                label={`Color for #${tag}`}
-                onPick={(c) => onPick(tag, c)}
-              />
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+    <div class="lists">
+      {#if tags.length > 0}
+        <ul>
+          {#each tags as tag (tag)}
+            <li>
+              <!-- Touch: swipe left for Delete, as in the note list. Mouse: trash on hover. -->
+              <SwipeItem onDelete={() => onRemove(tag)}>
+                <div class="line reveal-host">
+                  {@render row(tag)}
+                  <span class="reveal mouse-only">
+                    <IconButton
+                      icon="trash"
+                      label={`Remove #${tag}`}
+                      title="Remove from saved tags"
+                      onclick={() => onRemove(tag)}
+                    />
+                  </span>
+                </div>
+              </SwipeItem>
+              {@render swatches(tag)}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if unsaved.length > 0}
+        <h3>No color yet</h3>
+        <ul>
+          {#each unsaved as tag (tag)}
+            <li>
+              <div class="line">{@render row(tag)}</div>
+              {@render swatches(tag)}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   {/if}
   {@render children?.()}
 </dialog>
@@ -139,11 +166,14 @@
     color: var(--text-muted);
   }
 
-  ul {
+  .lists {
     min-height: 0;
+    overflow-y: auto;
+  }
+
+  ul {
     margin: 4px 0 0 -12px;
     padding: 0;
-    overflow-y: auto;
     list-style: none;
   }
 
@@ -174,8 +204,32 @@
     background: var(--bg-muted);
   }
 
-  .row[aria-expanded='true'] :global(svg) {
-    transform: rotate(180deg);
+  /* The tag's color; an empty ring while it has none. */
+  .dot {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--tag-color, var(--text-muted));
+    transition: box-shadow 120ms ease;
+  }
+
+  .dot.unsaved {
+    border: 2px solid var(--text-muted);
+    background: none;
+  }
+
+  .row[aria-expanded='true'] .dot {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--text);
+  }
+
+  h3 {
+    margin: 12px 0 0;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   /* Long tag names get the room and an ellipsis. */
@@ -195,6 +249,11 @@
     color: var(--tag-color, var(--accent));
     font-size: 0.9375rem;
     font-weight: 500;
+  }
+
+  /* Not the accent: that reads as a color it doesn't have. */
+  .tag.unsaved {
+    --tag-color: var(--text-muted);
   }
 
   .swatches {

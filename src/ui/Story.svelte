@@ -52,9 +52,23 @@
     tagColors: TagColors;
     /** Ask for a new tag (saved with a color); `use` gets it once it is saved. */
     onNewTag: (use: (tag: string) => void) => void;
+    /** Save a tag that is in the text but has no color yet, with the next free color. */
+    onSaveTag: (tag: string) => void;
+    /** Open the Tags list. */
+    onEditTags: () => void;
   }
 
-  let { text, readOnly, onEdit, onSave, onToast, tagColors, onNewTag }: Props = $props();
+  let {
+    text,
+    readOnly,
+    onEdit,
+    onSave,
+    onToast,
+    tagColors,
+    onNewTag,
+    onSaveTag,
+    onEditTags,
+  }: Props = $props();
 
   const story = $derived(parseStory(text));
   const chapters = $derived(story.columns.slice(1));
@@ -81,6 +95,10 @@
   /** Show only tiles with this tag (without `#`); null shows all. Not saved. */
   let tagFilter = $state<string | null>(null);
   const tags = $derived(filterTags(story, Object.keys(tagColors), tagFilter));
+  /** Tags on tiles that have no color yet, lower case. */
+  const unsavedTags = $derived([
+    ...new Set(tags.map((t) => t.tag.toLowerCase()).filter((t) => !(t in tagColors))),
+  ]);
   const shown = (tile: Tile) => !tagFilter || hasTag(tile, tagFilter);
 
   /** Every tile collapsed to its title row, for reordering a long story. Not saved. */
@@ -269,7 +287,7 @@
         ? [
             {
               id: 'color',
-              label: 'Color…',
+              label: 'Tag…',
               icon: 'tag' as const,
               run: () => colorMenu(key, anchor),
             },
@@ -358,7 +376,11 @@
       current: currentTag(key),
       items: colorItems(
         tagColors,
-        (tag) => colorTile(key, tag),
+        unsavedTags,
+        (tag) => {
+          if (!(tag in tagColors)) onSaveTag(tag);
+          colorTile(key, tag);
+        },
         () => onNewTag((tag) => colorTile(key, tag)),
       ),
     };
@@ -743,12 +765,7 @@
               />
             {/each}
             {#if !readOnly}
-              <Chip
-                label="+ Tag"
-                variant="add"
-                ariaLabel="New tag"
-                onclick={() => onNewTag(() => {})}
-              />
+              <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
             {/if}
           </ChipRow>
         </div>

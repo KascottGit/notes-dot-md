@@ -58,6 +58,22 @@ export function createSavedTags(host: TagsHost) {
     return null;
   }
 
+  /**
+   * Give a tag a color from the Tags list or a card's Tag… menu: a tag that
+   * isn't saved yet is checked and saved (with the next free color, if none is given).
+   */
+  function color(tag: string, picked?: TagColor) {
+    const key = tag.toLowerCase();
+    if (!(key in colors)) {
+      const checked = checkTagName(key, colors);
+      if ('error' in checked) {
+        host.toast({ message: checked.error });
+        return;
+      }
+    }
+    void pick(key, picked ?? colors[key] ?? nextTagColor(colors));
+  }
+
   /** Remove a saved tag (the text in notes stays), with Undo. */
   function remove(tag: string) {
     const color = colors[tag];
@@ -175,6 +191,7 @@ export function createSavedTags(host: TagsHost) {
       expanded = value;
     },
     pick,
+    color,
     add,
     remove,
   };

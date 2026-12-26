@@ -1,6 +1,6 @@
 <!--
   A `Menu` of actions, each with its icon, or with a dot in a saved tag's
-  color (the Color… menu of board cards and story tiles). Picking one runs it.
+  color (the Tag… menu of board cards and story tiles). Picking one runs it.
   The parent places it, as for `Menu`.
 -->
 <script lang="ts" module>
@@ -11,14 +11,20 @@
     id: string;
     label: string;
     icon: IconName;
-    /** A saved tag (without `#`): shown with a dot in its color in place of the icon. */
+    /** A tag (without `#`): shown with a dot in its color in place of the icon. */
     tag?: string;
+    /** The tag has no color yet: an empty ring for its dot. */
+    unsaved?: boolean;
     run: () => void;
   }
 
-  /** The Color… menu: the saved tags in their colors, then "New tag…". */
+  /**
+   * The Tag… menu: the saved tags in their colors, then the document's other
+   * tags (picking one saves it with a color), then "New tag…".
+   */
   export function colorItems(
     colors: TagColors,
+    unsaved: readonly string[],
     pick: (tag: string) => void,
     newTag: () => void,
   ): ActionItem[] {
@@ -30,11 +36,19 @@
         tag,
         run: () => pick(tag),
       })),
+      ...unsaved.map((tag) => ({
+        id: `tag:${tag}`,
+        label: `#${tag}`,
+        icon: 'tag' as const,
+        tag,
+        unsaved: true,
+        run: () => pick(tag),
+      })),
       { id: 'new', label: 'New tag…', icon: 'plus', run: newTag },
     ];
   }
 
-  /** The Color… menu item to mark as current: the first tag, if it is saved. */
+  /** The Tag… menu item to mark as current: the first tag, if it is saved. */
   export const colorCurrent = (tag: string | undefined) =>
     tag ? `tag:${tag.toLowerCase()}` : undefined;
 </script>
@@ -67,7 +81,7 @@
   {#snippet item(it)}
     <span class="action">
       {#if it.tag}
-        <span class="dot" data-tag={it.tag}></span>
+        <span class="dot" class:unsaved={it.unsaved} data-tag={it.tag}></span>
       {:else}
         <Icon name={it.icon} />
       {/if}
@@ -91,5 +105,10 @@
     margin: 0 3px;
     border-radius: 50%;
     background: var(--tag-color, var(--text-muted));
+  }
+
+  .dot.unsaved {
+    border: 2px solid var(--text-muted);
+    background: none;
   }
 </style>
