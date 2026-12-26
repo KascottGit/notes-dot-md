@@ -44,16 +44,17 @@ export function createSavedTags(host: TagsHost) {
   });
 
   let adding = $state(false);
+  /** The color picked in the New tag dialog. */
+  let newColor = $state<TagColor>('red');
   /** The tag whose color swatches show in the Tags list. */
   let expanded = $state<string | null>(null);
 
-  /** Save a new tag with the next free color, and show its swatches. */
+  /** Save a new tag with the color picked in the New tag dialog. */
   async function add(raw: string): Promise<string | null> {
     const checked = checkTagName(raw, colors);
     if ('error' in checked) return checked.error;
-    expanded = checked.tag;
     // Shows at once; saved to Drive in the background, so the dialog closes right away.
-    void pick(checked.tag, nextTagColor(colors));
+    void pick(checked.tag, newColor);
     return null;
   }
 
@@ -156,8 +157,16 @@ export function createSavedTags(host: TagsHost) {
     get adding() {
       return adding;
     },
+    /** Opening the New tag dialog picks the first color no saved tag has yet. */
     set adding(value) {
+      if (value && !adding) newColor = nextTagColor(colors);
       adding = value;
+    },
+    get newColor() {
+      return newColor;
+    },
+    set newColor(value) {
+      newColor = value;
     },
     get expanded() {
       return expanded;

@@ -73,6 +73,7 @@
   import ConflictDialog from './ConflictDialog.svelte';
   import ListBrand from './ListBrand.svelte';
   import NameDialog from './NameDialog.svelte';
+  import TagSwatches from './TagSwatches.svelte';
   import NoteHeader from './NoteHeader.svelte';
   import NoteList from './NoteList.svelte';
   import OpeningPlaceholder from './OpeningPlaceholder.svelte';
@@ -1456,7 +1457,12 @@
     tags.adding = false;
     useNewTag = null;
   }}
-/>
+>
+  <div class="new-tag-color">
+    <span>Color</span>
+    <TagSwatches current={tags.newColor} label="Color" onPick={(c) => (tags.newColor = c)} />
+  </div>
+</NameDialog>
 
 <DeletedDialog
   open={deleted.open}
@@ -1502,6 +1508,20 @@
 {/if}
 
 <style>
+  /* The swatches' dots line up with the input's edge. */
+  .new-tag-color {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 12px -9px 0;
+  }
+
+  .new-tag-color > span {
+    padding: 0 9px;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+  }
+
   /* Shown while a Word file is dragged over the page; the drop goes through it. */
   .drop-import {
     position: fixed;

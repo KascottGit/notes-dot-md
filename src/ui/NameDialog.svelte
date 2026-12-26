@@ -4,8 +4,10 @@
   start with), e.g. what a Word file is imported as. With `suggestions`, a
   row of chips under the name offers names that fit what is typed; a tap
   takes one at once, e.g. the tags in a document that aren't saved yet.
+  `children` shows under the name, e.g. a new tag's color.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Chip from './Chip.svelte';
   import ChipRow from './ChipRow.svelte';
 
@@ -22,6 +24,7 @@
     /** Resolves to an error message to show, or null when done. `choice`: the picked choice's id. */
     onSubmit: (name: string, choice: string) => Promise<string | null>;
     onClose: () => void;
+    children?: Snippet;
   }
 
   let {
@@ -35,6 +38,7 @@
     suggestionPrefix = '',
     onSubmit,
     onClose,
+    children,
   }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
@@ -83,6 +87,7 @@
 
 <dialog
   bind:this={dialog}
+  class:wide={!!children}
   onclose={onClose}
   oncancel={(e) => busy && e.preventDefault()}
   aria-labelledby="name-dialog-title"
@@ -93,6 +98,7 @@
       <span>{label}</span>
       <input bind:this={input} bind:value disabled={busy} autocomplete="off" />
     </label>
+    {@render children?.()}
     {#if choices.length}
       <div class="choices">
         <ChipRow label="Type">
@@ -139,6 +145,11 @@
     border-radius: 12px;
     background: var(--bg);
     color: var(--text);
+  }
+
+  /* Room for a row of nine tag swatches. */
+  dialog.wide {
+    width: min(440px, calc(100vw - 32px));
   }
 
   dialog::backdrop {

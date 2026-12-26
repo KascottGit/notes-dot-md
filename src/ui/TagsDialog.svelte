@@ -4,17 +4,12 @@
   swatches; a pick applies at once. Add and remove are here too.
 -->
 <script lang="ts">
-  import {
-    savedTags,
-    TAG_COLOR_LABELS,
-    TAG_COLORS,
-    type TagColor,
-    type TagColors,
-  } from '../store/tagColors';
+  import { savedTags, type TagColor, type TagColors } from '../store/tagColors';
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import SwipeItem from './SwipeItem.svelte';
   import IconButton from './IconButton.svelte';
+  import TagSwatches from './TagSwatches.svelte';
 
   interface Props {
     open: boolean;
@@ -92,19 +87,12 @@
             </div>
           </SwipeItem>
           {#if expanded === tag}
-            <div class="swatches" role="group" aria-label={`Color for #${tag}`}>
-              {#each TAG_COLORS as c (c)}
-                <button
-                  class="swatch"
-                  class:current={color === c}
-                  aria-pressed={color === c}
-                  aria-label={TAG_COLOR_LABELS[c]}
-                  title={TAG_COLOR_LABELS[c]}
-                  onclick={() => onPick(tag, c)}
-                >
-                  <span class="dot" style:background={`var(--tag-${c})`}></span>
-                </button>
-              {/each}
+            <div class="swatches">
+              <TagSwatches
+                current={color}
+                label={`Color for #${tag}`}
+                onPick={(c) => onPick(tag, c)}
+              />
             </div>
           {/if}
         </li>
@@ -210,40 +198,6 @@
   }
 
   .swatches {
-    display: flex;
-    flex-wrap: wrap;
     padding: 2px 4px 8px;
-  }
-
-  .swatch {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    cursor: pointer;
-  }
-
-  .dot {
-    width: 26px;
-    height: 26px;
-    border: 2px solid transparent;
-    border-radius: 50%;
-    transition: transform 120ms ease;
-  }
-
-  .swatch:hover .dot {
-    transform: scale(1.1);
-  }
-
-  /* The current color: a ring around it. */
-  .swatch.current .dot {
-    box-shadow:
-      0 0 0 2px var(--bg),
-      0 0 0 4px var(--text);
   }
 </style>
