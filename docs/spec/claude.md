@@ -31,7 +31,7 @@ A remote MCP server that Claude reaches as a custom connector (claude.ai → Set
 - The worker signs in to Google with a **new "Web application" OAuth client in the same Google Cloud project** (it needs a client secret, which the browser app's client doesn't have), with the worker's `/callback` as its redirect URI. Scopes: the same full `drive` scope as the app, so notes made by other tools show up, plus `openid email` to see which account signed in.
 - Only the owner's account may sign in: the worker refuses any other Google account (an allowlist of one email, a Worker secret).
 - The Google refresh token is kept with the sign-in Claude holds (the OAuth provider's grant), which the provider stores encrypted in KV. Google access tokens stay in memory. Nothing is logged except tool names and errors (never note text or tokens).
-- **Limit to know:** while the Google Cloud app is in "Testing" (needed for the restricted `drive` scope without Google's review), Google ends refresh tokens after 7 days. When Google refuses the refresh token, the worker answers 401, so Claude asks to sign in again instead of tools failing; that is about once a week. After step 1, try setting the Google app to "In production" without verification (Google's personal-use allowance, under 100 users, sign-in still shows the "unverified app" warning); if Google allows the `drive` scope that way, refresh tokens no longer end after a week. If not, set it back to "Testing".
+- **Limit to know:** while the Google Cloud app is in "Testing" (needed for the restricted `drive` scope without Google's review), Google ends refresh tokens after 7 days. When Google refuses the refresh token, the worker revokes the grant and answers 401, so renewing Claude's token with the worker fails too and Claude asks to sign in again instead of tools failing (without the revoke, Claude would renew its token and get the same 401 in a loop); that is about once a week. After step 1, try setting the Google app to "In production" without verification (Google's personal-use allowance, under 100 users, sign-in still shows the "unverified app" warning); if Google allows the `drive` scope that way, refresh tokens no longer end after a week. If not, set it back to "Testing".
 
 **Where it may write**
 - The worker only touches the `Notes/` folder. It finds it with `findRootFolder` and never creates, renames or moves folders; if there is no `Notes/`, tools say to open the app once.
@@ -41,31 +41,32 @@ A remote MCP server that Claude reaches as a custom connector (claude.ai → Set
 
 | Tool | Does |
 | --- | --- |
-| `list_notes` | Categories and notes (id, title, category, board or note, modified, preview line), optional category filter |
+| `list_notes` | Categories and notes (id, title, category, kind: note, board or story, modified, preview line), optional category filter |
 | `search_notes` | Drive full-text search in the categories, like the app's search |
-| `read_note` | The text of a note or board. For a board also its columns and cards (title, due date, tags, task progress) |
-| `create_note` | A note or board in an existing category (General by default), named like the app does (` (2)` on clashes) |
+| `read_note` | The text of a note, board or story. For a board also its columns and cards (title, due date, tags, task progress); for a story its chapters and tiles (title, tag) |
+| `create_note` | A note, board or story in an existing category (General by default), named like the app does (` (2)` on clashes) |
 | `append_to_note` | Add text at the end of a note, or at the end of the section under a given heading |
 | `replace_in_note` | Replace an exact piece of text that occurs exactly once in the note, like Claude Code's Edit. Also how a card's body is edited |
 | `check_task` | Tick or untick a task item, found by its text |
 | `add_card` / `move_card` / `update_card` | Board cards, found by column and title: add to a column, move to a column and place, change the title, tags or due date |
+| `add_tile` / `move_tile` / `update_tile` / `add_chapter` | Story tiles, found by chapter and title: add to a chapter, move to a chapter and place, change the title or tag; add a chapter |
 
-The format rules Claude needs (task items, the board marker, `#` columns and `##` cards, the metadata line with tags and `📅` dates, `###` and lower headings in card bodies, the Archive column) are written once in `connector/FORMAT.md`. The worker sends it as the server's instructions, and the tool descriptions refer to it.
+The format rules Claude needs (task items, the board and story markers, `#` columns and `##` cards, `#` chapters and `##` tiles, the metadata line with tags and `📅` dates, `###` and lower headings in card bodies, the Archive column) are written once in `connector/FORMAT.md`. The worker sends it as the server's instructions, and the tool descriptions refer to it.
 
 **Rules every write follows** (the same as the app's)
-- **Edits that check their own place** (owner decision, 2026-11-15). Every write tool names what it changes (an exact piece of text, a task's text, a heading, a card by column and title), and the worker applies it to the note as it is in Drive now, not to the text Claude read. If that text is gone or now occurs more than once, nothing is saved and the tool tells Claude to read the note again. Edits made elsewhere since Claude read the note are never overwritten, since only the named lines change. So the worker needs no three-way merge, and Claude passes no version.
+- **Edits that check their own place** (owner decision, 2026-11-15). Every write tool names what it changes (an exact piece of text, a task's text, a heading, a card by column and title, a tile by chapter and title), and the worker applies it to the note as it is in Drive now, not to the text Claude read. If that text is gone or now occurs more than once, nothing is saved and the tool tells Claude to read the note again. Edits made elsewhere since Claude read the note are never overwritten, since only the named lines change. So the worker needs no three-way merge, and Claude passes no version.
 - Between reading and saving, the worker fetches the note's `version` once more. If it changed in that moment, it starts over from the new text (up to 3 times, then fails with a message to try again). Never a silent overwrite.
 - The note keeps its Drive file id: content is replaced with `files.update`, never by a new file.
-- Only the lines a tool is about change (board edits go through `editor/board.ts`, so a move changes only that card's lines).
-- In card bodies `#` / `##` lines become `###` / `####`, as in the app's card editor.
-- The preview line and board mark are updated in the same request (`propertyChanges` in `drive/notes.ts`, shared with the app).
+- Only the lines a tool is about change (board edits go through `editor/board.ts` and story edits through `editor/story.ts`, so a move changes only that card's or tile's lines).
+- In card and tile bodies `#` / `##` lines become `###` / `####`, as in the app's card editor.
+- The preview line and document type (board or story) are updated in the same request (`propertyChanges` in `drive/notes.ts`, shared with the app).
 - No delete tool. Nothing is trashed or deleted by the connector.
 - A note open in the app merges the connector's change in when it next checks the note (see "Merging edits"), keeping the cursor.
 
-**Code shared with the app:** `drive/client.ts` (no browser code; the app's signed-in client is `drive/appDrive.ts`), `drive/notes.ts`, `drive/names.ts`, `editor/board.ts`, `editor/markdown.ts` and `editor/tags.ts` are imported as they are. Checked 2026-11-15: bundled for a worker they come to about 19 kB, with no browser code, and CodeMirror is left out. The tools are unit-tested against `drive/fakeDrive.ts`; automated tests never call Google or Cloudflare.
+**Code shared with the app:** `drive/client.ts` (no browser code; the app's signed-in client is `drive/appDrive.ts`), `drive/notes.ts`, `drive/names.ts`, `editor/board.ts`, `editor/story.ts`, `editor/markdown.ts` and `editor/tags.ts` are imported as they are. Checked 2026-11-15: bundled for a worker they come to about 19 kB, with no browser code, and CodeMirror is left out. The tools are unit-tested against `drive/fakeDrive.ts`; automated tests never call Google or Cloudflare.
 
 **Built in steps** (each one deployed and checked before the next)
 1. The worker with Google sign-in, the one-account allowlist and the redirect-address check, and `list_notes` and `read_note` only. *Done when* the connector is added in claude.ai and Claude lists and reads notes on desktop and the iPhone app.
 2. Note writes and `connector/FORMAT.md`: `create_note`, `append_to_note`, `replace_in_note`, `check_task`, `search_notes`. *Done when* an edit made by Claude shows up in a note open in the app (merged, cursor kept), and an edit whose text changed since Claude read the note is refused, never applied to the wrong place or over the other edit.
-3. Board tools. *Done when* Claude adds, moves and updates cards and each change is only the expected lines in the text view.
+3. Board and story tools. *Done when* Claude adds, moves and updates cards and tiles (and adds chapters) and each change is only the expected lines in the text view.
 4. Setup and deploy docs in `README.md` (Google client, Cloudflare account, secrets, adding the connector).
