@@ -68,7 +68,7 @@ function structure(text: string): string {
 }
 
 /** Apply `{from, insert}` fixes (in order) to a string. */
-function applyFixes(text: string, fixes: { from: number; insert: string }[]): string {
+export function applyFixes(text: string, fixes: { from: number; insert: string }[]): string {
   let out = '';
   let at = 0;
   for (const fix of fixes) {
@@ -135,7 +135,7 @@ export function appendToNote(note: string, added: string, heading?: string): Edi
   const kind = documentMarker(note);
   if (kind) {
     throw new ToolError(
-      `This note is a ${kind}. append_to_note works on notes only; to change a ${kind === 'board' ? 'card' : 'tile'}'s text use replace_in_note (${kind === 'board' ? 'card' : 'tile'} tools come later).`,
+      `This note is a ${kind}. append_to_note works on notes only; to change a ${kind === 'board' ? 'card' : 'tile'}'s text use replace_in_note, and to add one ${kind === 'board' ? 'add_card' : 'add_tile'}.`,
     );
   }
   const eol = lineEnding(note);

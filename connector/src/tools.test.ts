@@ -5,16 +5,23 @@ import { FOLDER_MIME } from '../../src/drive/notes';
 import { BOARD_MARKER, NEW_BOARD_TEXT, STORY_MARKER } from '../../src/editor/board';
 import { NEW_STORY_TEXT } from '../../src/editor/story';
 import {
+  addCardTool,
+  addChapterTool,
+  addTileTool,
   appendToNoteTool,
   checkTaskTool,
   createNoteTool,
   listNotesTool,
+  moveCardTool,
+  moveTileTool,
   NO_NOTES_FOLDER,
   NOT_A_NOTE,
   NOTE_CHANGING,
   readNoteTool,
   replaceInNoteTool,
   searchNotesTool,
+  updateCardTool,
+  updateTileTool,
 } from './tools';
 
 const BOARD = `${BOARD_MARKER}
@@ -281,6 +288,78 @@ describe('writes', () => {
       expect(fake.calls.some((c) => c.url.searchParams.get('alt') === 'media')).toBe(false);
       expect(writes(fake)).toHaveLength(0);
     }
+  });
+});
+
+describe('card and tile tools', () => {
+  it('moves a card in one save, keeping the file id and updating the preview', async () => {
+    const fake = drive();
+    const r = await moveCardTool(fake.drive, {
+      id: 'b1',
+      card: 'write intro',
+      to_column: 'Done',
+      position: 'top',
+    });
+    expect(r).toEqual({
+      id: 'b1',
+      title: 'Plan',
+      kind: 'board',
+      modified: fake.files.get('b1')!.modifiedTime,
+      change: 'Moved: Write intro → Done, at the top',
+    });
+    expect(writes(fake)).toHaveLength(1);
+    expect(fake.files.get('b1')!.content).toContain('# Done\n\n## Write intro\n');
+    expect(fake.files.get('b1')!.appProperties?.['preview']).toBe('To do 0 · Done 2');
+  });
+
+  it('starts over on the new text when the board changes before saving', async () => {
+    const fake = drive();
+    let left = 1;
+    const fetchFn: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (left > 0 && url.searchParams.get('fields') === 'version,modifiedTime') {
+        left--;
+        const f = fake.files.get('b1')!;
+        f.content = f.content.replace('## Ship it\n', '## Ship it\nfrom the phone\n');
+        f.version++;
+      }
+      return fake.fetch(input, init);
+    };
+    const d = createDriveClient({ getToken: async () => 'token', invalidate: () => {} }, fetchFn);
+    await addCardTool(d, { id: 'b1', column: 'Done', title: 'Party', due: '2027-01-02' });
+    expect(fake.files.get('b1')!.content).toMatch(
+      /## Ship it\nfrom the phone\n\n## Party\n📅 2027-01-02\n$/,
+    );
+    expect(writes(fake)).toHaveLength(1);
+  });
+
+  it('edits cards and tiles, and refuses the wrong kind with nothing saved', async () => {
+    const fake = drive();
+    await updateCardTool(fake.drive, { id: 'b1', card: 'Ship it', tag: 'release' });
+    expect(fake.files.get('b1')!.content).toContain('## Ship it #release\n');
+    await addTileTool(fake.drive, { id: 's1', chapter: 'chapter one', title: 'The road' });
+    await moveTileTool(fake.drive, { id: 's1', tile: 'The road', to_chapter: '', position: 'top' });
+    await updateTileTool(fake.drive, { id: 's1', tile: 'the road', tag: 'travel' });
+    await addChapterTool(fake.drive, { id: 's1', title: 'Chapter two' });
+    expect(fake.files.get('s1')!.content).toBe(`${STORY_MARKER}
+A short logline.
+
+## The road #travel
+
+## Opening #mood
+
+# Chapter one
+
+## The call #plot
+
+# Chapter two
+`);
+    const saved = writes(fake).length;
+    await expect(addCardTool(fake.drive, { id: 's1', column: 'x', title: 'x' })).rejects.toThrow(
+      'use the tile tools',
+    );
+    await expect(addTileTool(fake.drive, { id: 'n1', title: 'x' })).rejects.toThrow('not a story');
+    expect(writes(fake)).toHaveLength(saved);
   });
 });
 

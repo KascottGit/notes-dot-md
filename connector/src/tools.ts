@@ -39,6 +39,15 @@ import {
 } from '../../src/editor/board';
 import { NEW_STORY_TEXT, parseStory } from '../../src/editor/story';
 import { isMarkdownFileName, titleFromFileName } from '../../src/drive/names';
+import {
+  addCard,
+  addChapter,
+  addTile,
+  moveCardTo,
+  moveTileTo,
+  updateCard,
+  updateTile,
+} from './cards';
 import { appendToNote, checkTask, replaceInNote, ToolError, type Edit } from './edits';
 
 export { ToolError };
@@ -306,6 +315,90 @@ export function checkTaskTool(
   args: { id: string; task: string; done: boolean },
 ): Promise<WriteResult> {
   return editNote(drive, args.id, (text) => checkTask(text, args.task, args.done));
+}
+
+type Placed = { position?: 'top' | 'bottom' | undefined; after?: string | undefined };
+
+export function addCardTool(
+  drive: DriveClient,
+  args: {
+    id: string;
+    column: string;
+    title: string;
+    body?: string | undefined;
+    tag?: string | undefined;
+    due?: string | undefined;
+  } & Placed,
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => addCard(text, args));
+}
+
+export function moveCardTool(
+  drive: DriveClient,
+  args: { id: string; card: string; column?: string | undefined; to_column: string } & Placed,
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => moveCardTo(text, args));
+}
+
+export function updateCardTool(
+  drive: DriveClient,
+  args: {
+    id: string;
+    card: string;
+    column?: string | undefined;
+    new_title?: string | undefined;
+    tag?: string | undefined;
+    due?: string | undefined;
+  },
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => updateCard(text, args));
+}
+
+export function addTileTool(
+  drive: DriveClient,
+  args: {
+    id: string;
+    chapter?: string | undefined;
+    title?: string | undefined;
+    body?: string | undefined;
+    tag?: string | undefined;
+  } & Placed,
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => addTile(text, args));
+}
+
+export function moveTileTool(
+  drive: DriveClient,
+  args: {
+    id: string;
+    tile?: string | undefined;
+    chapter?: string | undefined;
+    tile_position?: number | undefined;
+    to_chapter: string;
+  } & Placed,
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => moveTileTo(text, args));
+}
+
+export function updateTileTool(
+  drive: DriveClient,
+  args: {
+    id: string;
+    tile?: string | undefined;
+    chapter?: string | undefined;
+    position?: number | undefined;
+    new_title?: string | undefined;
+    tag?: string | undefined;
+  },
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => updateTile(text, args));
+}
+
+export function addChapterTool(
+  drive: DriveClient,
+  args: { id: string; title: string; after?: string | undefined },
+): Promise<WriteResult> {
+  return editNote(drive, args.id, (text) => addChapter(text, args));
 }
 
 const MARKERS = { board: BOARD_MARKER, story: STORY_MARKER } as const;

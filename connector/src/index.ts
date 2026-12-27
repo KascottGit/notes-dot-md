@@ -19,14 +19,21 @@ import {
 } from './auth';
 import { createTokenCache, GoogleRevoked, type TokenCache } from './google';
 import {
+  addCardTool,
+  addChapterTool,
+  addTileTool,
   appendToNoteTool,
   checkTaskTool,
   createNoteTool,
   listNotesTool,
+  moveCardTool,
+  moveTileTool,
   readNoteTool,
   replaceInNoteTool,
   searchNotesTool,
   ToolError,
+  updateCardTool,
+  updateTileTool,
 } from './tools';
 
 let tokens: TokenCache | null = null;
@@ -187,6 +194,185 @@ function createServer() {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async (args) => run('check_task', (drive) => checkTaskTool(drive, args)),
+  );
+
+  const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
+  const id = z.string().describe('The board or story id');
+  const position = z
+    .enum(['top', 'bottom'])
+    .optional()
+    .describe('top: first in the column or chapter. Default: at the end');
+  const after = (item: string) =>
+    z
+      .string()
+      .optional()
+      .describe(`Put it right after this ${item} (its title, any case) in the target`);
+  const card = z
+    .string()
+    .describe('The card title as read_note gives it (tags included), any case');
+  const column = z
+    .string()
+    .optional()
+    .describe('The column the card is in, any case; only needed when the title occurs in several');
+  const chapter = z
+    .string()
+    .optional()
+    .describe('The chapter title, any case; "" for the tiles before the first chapter');
+  const tag = z
+    .string()
+    .optional()
+    .describe('A tag without #; it becomes the first tag, in the title, which sets the color');
+
+  server.registerTool(
+    'add_card',
+    {
+      title: 'Add card',
+      description:
+        'Add a card to a board column, at the end by default. The body is markdown; its # and ## lines become ### and ####. Not to Archive.',
+      inputSchema: z.object({
+        id,
+        column: z.string().describe('The column title, any case'),
+        title: z.string().describe('The card title'),
+        body: z.string().optional().describe('The card text under the title'),
+        tag,
+        due: z.string().optional().describe('A due date, YYYY-MM-DD'),
+        position,
+        after: after('card'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('add_card', (drive) => addCardTool(drive, args)),
+  );
+
+  server.registerTool(
+    'move_card',
+    {
+      title: 'Move card',
+      description:
+        "Move a board card to a column (the same one to reorder), at the end by default. Moving it to Archive archives it, like the app's Delete; nothing is removed.",
+      inputSchema: z.object({
+        id,
+        card,
+        column,
+        to_column: z.string().describe('The column to move it to, any case, or Archive'),
+        position,
+        after: after('card'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('move_card', (drive) => moveCardTool(drive, args)),
+  );
+
+  server.registerTool(
+    'update_card',
+    {
+      title: 'Update card',
+      description:
+        "Change a board card's title, first tag or due date. Other tags and the body are changed with replace_in_note.",
+      inputSchema: z.object({
+        id,
+        card,
+        column,
+        new_title: z.string().optional().describe('The new title'),
+        tag,
+        due: z.string().optional().describe('A due date, YYYY-MM-DD, or "" to remove it'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('update_card', (drive) => updateCardTool(drive, args)),
+  );
+
+  server.registerTool(
+    'add_tile',
+    {
+      title: 'Add tile',
+      description:
+        'Add a tile to a story chapter (the tiles before the first chapter when no chapter is given), at the end by default. Without a title it is a tile with no title. The body is markdown; its # and ## lines become ### and ####.',
+      inputSchema: z.object({
+        id,
+        chapter,
+        title: z.string().optional().describe('The tile title'),
+        body: z.string().optional().describe('The tile text under the title'),
+        tag,
+        position,
+        after: after('tile'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('add_tile', (drive) => addTileTool(drive, args)),
+  );
+
+  server.registerTool(
+    'move_tile',
+    {
+      title: 'Move tile',
+      description:
+        'Move a story tile to a chapter (the same one to reorder), at the end by default. A tile with no title is found by chapter and tile_position.',
+      inputSchema: z.object({
+        id,
+        tile: z
+          .string()
+          .optional()
+          .describe('The tile title as read_note gives it (tags included), any case'),
+        chapter,
+        tile_position: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('For a tile with no title: its place in its chapter, from 1'),
+        to_chapter: z
+          .string()
+          .describe('The chapter to move it to, any case; "" for before the first chapter'),
+        position,
+        after: after('tile'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('move_tile', (drive) => moveTileTool(drive, args)),
+  );
+
+  server.registerTool(
+    'update_tile',
+    {
+      title: 'Update tile',
+      description:
+        'Change a story tile\'s title ("" removes it) or first tag. A tile with no title is found by chapter and position. The body is changed with replace_in_note.',
+      inputSchema: z.object({
+        id,
+        tile: z
+          .string()
+          .optional()
+          .describe('The tile title as read_note gives it (tags included), any case'),
+        chapter,
+        position: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('For a tile with no title: its place in its chapter, from 1'),
+        new_title: z.string().optional().describe('The new title'),
+        tag,
+      }),
+      annotations: write,
+    },
+    async (args) => run('update_tile', (drive) => updateTileTool(drive, args)),
+  );
+
+  server.registerTool(
+    'add_chapter',
+    {
+      title: 'Add chapter',
+      description:
+        'Add a chapter to a story: empty, at the end; or right after a tile, and then the tiles after that tile in its chapter move to the new chapter.',
+      inputSchema: z.object({
+        id,
+        title: z.string().describe('The chapter title'),
+        after: z.string().optional().describe('A tile title (tags included), any case'),
+      }),
+      annotations: write,
+    },
+    async (args) => run('add_chapter', (drive) => addChapterTool(drive, args)),
   );
 
   return server;
