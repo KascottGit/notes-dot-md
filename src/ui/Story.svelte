@@ -35,8 +35,7 @@
   import ActionMenu, { colorCurrent, colorItems, type ActionItem } from './ActionMenu.svelte';
   import BoardCard from './BoardCard.svelte';
   import CardBody from './CardBody.svelte';
-  import Chip from './Chip.svelte';
-  import ChipRow from './ChipRow.svelte';
+  import TagFilter from './TagFilter.svelte';
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
   import OverviewStrip, { type StripMark, type StripState } from './OverviewStrip.svelte';
@@ -400,16 +399,9 @@
   type Item = { kind: 'tile'; ref: CardRef } | { kind: 'chapter'; column: number };
 
   let root = $state<HTMLDivElement>();
-  /**
-   * The tag filter floats over the top, outside the scroller: it doesn't follow
-   * an overscroll, and scrolling down lifts it by its gap until it meets the header.
-   */
+  /** The tag filter's height: the room left for it at the start of the story. */
   let filterHeight = $state(0);
-  let lift = $state(0);
-  const FILTER_GAP = 12;
-  const lifted = () => (lift = Math.min(Math.max(root?.scrollTop ?? 0, 0), FILTER_GAP));
-  /** Where the story shows below the tag filter. */
-  const clear = () => filterHeight - lift;
+  const clear = () => (tags.length > 0 ? filterHeight : 0);
   let press: {
     item: Item;
     el: HTMLElement;
@@ -757,38 +749,18 @@
 
 <div class="story-box">
   {#if tags.length > 0}
-    <div
-      class="filter"
-      bind:offsetHeight={filterHeight}
-      style:transform={lift ? `translateY(${-lift}px)` : undefined}
-    >
-      <ChipRow label="Filter tiles by tag" scroll center>
-        <Chip label="All tiles" active={tagFilter === null} onclick={() => (tagFilter = null)} />
-        {#each tags as t (t.tag.toLowerCase())}
-          {@const on = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
-          <Chip
-            label={`#${t.tag}`}
-            tag={t.tag}
-            count={t.count}
-            active={on}
-            title={on ? 'Show all tiles' : `Only tiles with #${t.tag}`}
-            onclick={() => (tagFilter = on ? null : t.tag)}
-          />
-        {/each}
-        {#if !readOnly}
-          <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
-        {/if}
-      </ChipRow>
-    </div>
+    <TagFilter
+      {tags}
+      bind:selected={tagFilter}
+      noun="tiles"
+      {readOnly}
+      {onEditTags}
+      bind:height={filterHeight}
+      --tag-filter-padding="12px 16px 0"
+      --tag-filter-width="1040px"
+    />
   {/if}
-  <div
-    class="story"
-    bind:this={root}
-    onscroll={() => {
-      menu = null;
-      lifted();
-    }}
-  >
+  <div class="story" bind:this={root} onscroll={() => (menu = null)}>
     <div class="stack" bind:this={stackEl}>
       {#if tags.length > 0}
         <div class="filter-space" style:height={`${filterHeight}px`}></div>
@@ -971,29 +943,8 @@
     overflow-y: auto;
   }
 
-  /* Floats over the top of the story, outside the scroller; the chips have no band behind them. */
-  .filter {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    z-index: 5;
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 12px 16px 0;
-    pointer-events: none;
-  }
-
   .filter-space {
     flex: none;
-  }
-
-  .filter :global(.chip) {
-    pointer-events: auto;
-  }
-
-  .filter :global(.chip.add:not(:hover)) {
-    background: var(--bg);
   }
 
   /* One column, at most 1040px wide; the whole width on phones. */

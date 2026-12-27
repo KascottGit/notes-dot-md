@@ -47,8 +47,7 @@
   import AttachmentsDialog from './AttachmentsDialog.svelte';
   import BoardCard from './BoardCard.svelte';
   import CardBody from './CardBody.svelte';
-  import Chip from './Chip.svelte';
-  import ChipRow from './ChipRow.svelte';
+  import TagFilter from './TagFilter.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import InlineName from './InlineName.svelte';
@@ -481,16 +480,9 @@
   type Item = { kind: 'card'; ref: CardRef } | { kind: 'column'; column: number };
 
   let root = $state<HTMLDivElement>();
-  /**
-   * The tag filter floats over the top, outside the scroller: it doesn't follow
-   * an overscroll, and scrolling down lifts it by its gap until it meets the header.
-   */
+  /** The tag filter's height: the room left for it above the columns. */
   let filterHeight = $state(0);
-  let lift = $state(0);
-  const FILTER_GAP = 10;
-  const lifted = () => (lift = Math.min(Math.max(root?.scrollTop ?? 0, 0), FILTER_GAP));
-  /** Where the board shows below the tag filter. */
-  const clear = () => filterHeight - lift;
+  const clear = () => (tags.length > 0 ? filterHeight : 0);
   let press: {
     item: Item;
     el: HTMLElement;
@@ -1023,39 +1015,17 @@
 
 <div class="board-box">
   {#if tags.length > 0}
-    <div
-      class="filter"
-      bind:offsetHeight={filterHeight}
-      style:transform={lift ? `translateY(${-lift}px)` : undefined}
-    >
-      <ChipRow label="Filter cards by tag" scroll center>
-        <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
-        {#each tags as t (t.tag.toLowerCase())}
-          {@const active = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
-          <Chip
-            label={`#${t.tag}`}
-            tag={t.tag}
-            count={t.count}
-            {active}
-            title={active ? 'Show all cards' : `Only cards with #${t.tag}`}
-            onclick={() => (tagFilter = active ? null : t.tag)}
-          />
-        {/each}
-        {#if !readOnly}
-          <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
-        {/if}
-      </ChipRow>
-    </div>
+    <TagFilter
+      {tags}
+      bind:selected={tagFilter}
+      noun="cards"
+      {readOnly}
+      {onEditTags}
+      bind:height={filterHeight}
+      --tag-filter-padding="10px 8px 0"
+    />
   {/if}
-  <div
-    class="board"
-    bind:this={root}
-    data-scroll
-    onscrollcapture={() => {
-      menu = null;
-      lifted();
-    }}
-  >
+  <div class="board" bind:this={root} data-scroll onscrollcapture={() => (menu = null)}>
     {#if tags.length > 0}
       <div class="filter-space" style:height={`${filterHeight}px`}></div>
     {/if}
@@ -1418,25 +1388,6 @@
   .column-head:not(.editing) .column-title :global(.inline-name) {
     cursor: inherit;
     pointer-events: none;
-  }
-
-  /* Floats over the top of the board, outside the scroller; the chips have no band behind them. */
-  .filter {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    z-index: 5;
-    padding: 10px 8px 0;
-    pointer-events: none;
-  }
-
-  .filter :global(.chip) {
-    pointer-events: auto;
-  }
-
-  .filter :global(.chip.add:not(:hover)) {
-    background: var(--bg);
   }
 
   .filter-space {

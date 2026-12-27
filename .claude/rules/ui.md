@@ -22,7 +22,7 @@ The UI must look and behave the same everywhere. Before adding any control, look
 | A short list of choices under a button (heading levels, New note or board, the note header's more menu, the outline) | `Menu`: opens under its button (above it when there is more room there, as near the bottom of the screen), closes on a tap outside or Escape. |
 | Confirm a choice with consequences | `confirm()` only for bulk or hard-to-undo actions (e.g. moving all of a category's notes). |
 | Feedback after an action | `Toast`, with Undo for anything undoable. Inside an open dialog, render it in the dialog (the rest of the page can't be tapped then). |
-| Pick one filter from a row (categories, board tags) | `Chip` inside a `ChipRow` (wraps on desktop, scrolls sideways on phones). |
+| Pick one filter from a row (categories, board tags) | `Chip` inside a `ChipRow` (wraps on desktop, scrolls sideways on phones). A board's or story's tag filter is `TagFilter`, which floats over the view. |
 | Swipe actions on a touch screen row | `SwipeItem`: swipe left opens a Delete button to tap (never delete on release); swipe right runs the row's quick action on release: pin in the note list, move to Done on board cards. |
 
 **Same action, same control.** Delete is always the trash `IconButton` (plus `SwipeItem` on touch screens) and offers Undo, or confirms as above. Pin is always the pin icon. If two places do the same thing, they use the same component, icon, wording and order.
