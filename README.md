@@ -23,7 +23,7 @@ Each topic lives in one place:
 ### Google Cloud setup
 
 1. Create a Google Cloud project and enable the **Google Drive API**.
-2. Configure the OAuth consent screen as **External**, in testing mode, and add yourself as a test user. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive`. It is a restricted scope, so Google shows an "unverified app" warning at sign-in; that is expected for a personal app in testing mode.
+2. Configure the OAuth consent screen as **External**. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive`. Set the publishing status to **In production** (no verification is needed for personal use, under 100 users). It is a restricted scope, so Google shows an "unverified app" warning at sign-in; that is expected for this personal app. Testing mode, with yourself as a test user, also works for the app, but not for the connector below.
 3. Create an OAuth client ID of type **Web application**.
 4. Add these authorized JavaScript origins (domain only, no path):
    - `http://localhost:5173`
@@ -70,7 +70,7 @@ One-time setup, in this order:
 4. In the same Google Cloud project as the app:
    - An OAuth client of type **Web application** with the redirect URI `https://notes-dot-md-connector.kascott.workers.dev/callback`.
    - On the consent screen, the scopes `https://www.googleapis.com/auth/drive`, `openid` and `email`.
-   - The app's publishing status set to **In production** (no verification needed for personal use). Sign-in then shows the "unverified app" warning, which is expected; in testing mode Google's sign-in would end after a week.
+   - The app **In production**, as in "Google Cloud setup" step 2, so the connector's Google sign-in doesn't end after a week.
 5. The first deploy: a push to `main` that touches `connector/`, or `npx wrangler deploy` from `connector/`. Then the Worker secrets, from `connector/` (each command asks for the value; never paste them anywhere else):
    ```sh
    npx wrangler secret put GOOGLE_CLIENT_ID      # the client from step 4
