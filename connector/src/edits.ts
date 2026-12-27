@@ -96,7 +96,7 @@ export function replaceInNote(note: string, oldText: string, newText: string): E
   }
   const from = found[0]!;
   const to = from + find.length;
-  let insert = withLineEnding(newText, eol);
+  const insert = withLineEnding(newText, eol);
   const kind = documentMarker(note);
   if (kind) {
     const touches = structureLines(note).some((s) => from <= s.to && to > s.from);
