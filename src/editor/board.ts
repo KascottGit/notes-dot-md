@@ -140,6 +140,13 @@ function scanCode(lines: readonly Line[]): { inCode: boolean[]; open: string | n
 
 const codeLines = (lines: readonly Line[]) => scanCode(lines).inCode;
 
+/** The text's lines (split at `\n`, so a `\r` stays at the end), each marked if it is fenced code. */
+export function linesWithCode(text: string): (Line & { code: boolean })[] {
+  const lines = splitLines(text);
+  const inCode = codeLines(lines);
+  return lines.map((line, i) => ({ ...line, code: inCode[i]! }));
+}
+
 /** The fence a text leaves open at its end, e.g. "```", or null. */
 export function openFence(text: string): string | null {
   return scanCode(splitLines(text)).open;

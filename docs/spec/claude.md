@@ -61,6 +61,7 @@ The format rules Claude needs (task items, the board and story markers, `#` colu
 - The note keeps its Drive file id: content is replaced with `files.update`, never by a new file.
 - Only the lines a tool is about change (board edits go through `editor/board.ts` and story edits through `editor/story.ts`, so a move changes only that card's or tile's lines).
 - In card and tile bodies `#` / `##` lines become `###` / `####`, as in the app's card editor.
+- How each edit finds its place (`connector/src/edits.ts`): `replace_in_note` needs its `old_text` exactly once (no trimming; a `\n` in it also matches the note's `\r\n`); in a board or story it refuses text that touches a heading line or the marker line, and any change that would alter the columns and cards (a code block left open). `append_to_note` adds after the last non-blank line of the note, or of the heading's section (up to the next heading of the same or a higher level, outside code), with a blank line before it; it refuses boards and stories. `check_task` finds the one task item outside code whose text after the checkbox matches (trimmed, any case) and changes only the `[ ]` / `[x]`; one already in that state saves nothing. Inserted text uses the note's line endings (`\r\n` if it has any). If the edit leaves the text as it was, nothing is saved.
 - The preview line and document type (board or story) are updated in the same request (`propertyChanges` in `drive/notes.ts`, shared with the app).
 - No delete tool. Nothing is trashed or deleted by the connector.
 - A note open in the app merges the connector's change in when it next checks the note (see "Merging edits"), keeping the cursor.
@@ -69,6 +70,6 @@ The format rules Claude needs (task items, the board and story markers, `#` colu
 
 **Built in steps** (each one deployed and checked before the next)
 1. (Done.) The worker with Google sign-in, the one-account allowlist and the redirect-address check, and `list_notes` and `read_note` only. *Done when* the connector is added in claude.ai and Claude lists and reads notes on desktop and the iPhone app.
-2. (Next; task file `docs/tasks/connector-step2.md`.) Note writes and `connector/FORMAT.md`: `create_note`, `append_to_note`, `replace_in_note`, `check_task`, `search_notes`. *Done when* an edit made by Claude shows up in a note open in the app (merged, cursor kept), and an edit whose text changed since Claude read the note is refused, never applied to the wrong place or over the other edit.
+2. (Built; checked by hand on the iPhone and desktop next.) Note writes and `connector/FORMAT.md`: `create_note`, `append_to_note`, `replace_in_note`, `check_task`, `search_notes`. *Done when* an edit made by Claude shows up in a note open in the app (merged, cursor kept), and an edit whose text changed since Claude read the note is refused, never applied to the wrong place or over the other edit.
 3. Board and story tools. *Done when* Claude adds, moves and updates cards and tiles (and adds chapters) and each change is only the expected lines in the text view.
 4. Setup and deploy docs in `README.md` (Google client, Cloudflare account, secrets, adding the connector).

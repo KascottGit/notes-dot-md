@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { createDriveClient } from '../../src/drive/client';
 import { fakeDrive } from '../../src/drive/fakeDrive';
 import { FOLDER_MIME } from '../../src/drive/notes';
-import { BOARD_MARKER, STORY_MARKER } from '../../src/editor/board';
-import { listNotesTool, NO_NOTES_FOLDER, NOT_A_NOTE, readNoteTool } from './tools';
+import { BOARD_MARKER, NEW_BOARD_TEXT, STORY_MARKER } from '../../src/editor/board';
+import { NEW_STORY_TEXT } from '../../src/editor/story';
+import {
+  appendToNoteTool,
+  checkTaskTool,
+  createNoteTool,
+  listNotesTool,
+  NO_NOTES_FOLDER,
+  NOT_A_NOTE,
+  NOTE_CHANGING,
+  readNoteTool,
+  replaceInNoteTool,
+  searchNotesTool,
+} from './tools';
 
 const BOARD = `${BOARD_MARKER}
 
@@ -166,5 +179,177 @@ describe('read_note', () => {
     for (const id of ['outside', 'general', 'notes', 'gone', 'img', 'doc', 'missing', '../x']) {
       await expect(readNoteTool(d, { id }), id).rejects.toThrow(NOT_A_NOTE);
     }
+  });
+});
+
+/** A drive whose note `id` is changed by "someone else" right before each version check. */
+function racing(fake: ReturnType<typeof drive>, id: string, times: number) {
+  let left = times;
+  const fetchFn: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (
+      left > 0 &&
+      url.pathname.endsWith(`/${id}`) &&
+      url.searchParams.get('fields') === 'version,modifiedTime'
+    ) {
+      left--;
+      const f = fake.files.get(id)!;
+      f.content = `elsewhere ${times - left}\n${f.content}`;
+      f.version++;
+    }
+    return fake.fetch(input, init);
+  };
+  return createDriveClient({ getToken: async () => 'token', invalidate: () => {} }, fetchFn);
+}
+
+const writes = (fake: ReturnType<typeof drive>) => fake.calls.filter((c) => c.method !== 'GET');
+
+describe('writes', () => {
+  it('keeps the file id and changes only the named lines', async () => {
+    const fake = drive();
+    const count = fake.files.size;
+    const r = await checkTaskTool(fake.drive, { id: 'n1', task: 'milk', done: true });
+    expect(r).toEqual({
+      id: 'n1',
+      title: 'Groceries',
+      kind: 'note',
+      modified: fake.files.get('n1')!.modifiedTime,
+      change: 'Ticked: milk',
+    });
+    expect(fake.files.get('n1')!.content).toBe('- [x] milk\r\n- [x] eggs  \n');
+    expect(fake.files.size).toBe(count);
+    expect(writes(fake)).toHaveLength(1);
+  });
+
+  it('updates preview and type in the same request', async () => {
+    const fake = drive();
+    await replaceInNoteTool(fake.drive, { id: 'n1', old_text: '- [ ] milk', new_text: 'Bread' });
+    const saves = writes(fake);
+    expect(saves).toHaveLength(1);
+    expect(saves[0]!.url.searchParams.get('uploadType')).toBe('multipart');
+    expect(fake.files.get('n1')!.appProperties?.['preview']).toMatch(/^Bread/);
+
+    await replaceInNoteTool(fake.drive, {
+      id: 'b1',
+      old_text: '- [ ] draft',
+      new_text: '- [x] draft',
+    });
+    expect(fake.files.get('b1')!.appProperties?.['preview']).toBe('To do 1 · Done 1');
+  });
+
+  it('starts over from the new text when the note changes before saving', async () => {
+    const fake = drive();
+    const d = racing(fake, 'n1', 2);
+    await appendToNoteTool(d, { id: 'n1', text: '- [ ] tea' });
+    expect(fake.files.get('n1')!.content).toBe(
+      'elsewhere 2\nelsewhere 1\n- [ ] milk\r\n- [x] eggs  \r\n\r\n- [ ] tea\n',
+    );
+    expect(writes(fake)).toHaveLength(1);
+  });
+
+  it('fails with nothing saved after three changes in a row', async () => {
+    const fake = drive();
+    const d = racing(fake, 'n1', 3);
+    await expect(checkTaskTool(d, { id: 'n1', task: 'milk', done: true })).rejects.toThrow(
+      NOTE_CHANGING,
+    );
+    expect(writes(fake)).toHaveLength(0);
+  });
+
+  it('refuses a place that is gone, and saves nothing', async () => {
+    const fake = drive();
+    await expect(
+      replaceInNoteTool(fake.drive, { id: 'n1', old_text: 'butter', new_text: 'x' }),
+    ).rejects.toThrow('Read the note again');
+    await expect(appendToNoteTool(fake.drive, { id: 'b1', text: 'x' })).rejects.toThrow('board');
+    expect(writes(fake)).toHaveLength(0);
+  });
+
+  it('saves nothing when the task is already in that state', async () => {
+    const fake = drive();
+    const r = await checkTaskTool(fake.drive, { id: 'n1', task: 'eggs', done: true });
+    expect(r.change).toBe('Already done: eggs');
+    expect(writes(fake)).toHaveLength(0);
+  });
+
+  it('refuses ids outside Notes/ before reading anything', async () => {
+    for (const id of ['outside', 'gone', 'general', '../x']) {
+      const fake = drive();
+      await expect(checkTaskTool(fake.drive, { id, task: 'x', done: true }), id).rejects.toThrow(
+        NOT_A_NOTE,
+      );
+      expect(fake.calls.some((c) => c.url.searchParams.get('alt') === 'media')).toBe(false);
+      expect(writes(fake)).toHaveLength(0);
+    }
+  });
+});
+
+describe('create_note', () => {
+  it('creates a note in General, with " (2)" on a clash', async () => {
+    const fake = drive();
+    const a = await createNoteTool(fake.drive, { title: 'groceries', text: 'Tea and cake' });
+    expect(a).toMatchObject({
+      title: 'groceries (2)',
+      category: 'General',
+      kind: 'note',
+      preview: 'Tea and cake',
+    });
+    expect(fake.files.get(a.id)!.parents).toEqual(['general']);
+    expect(fake.files.get(a.id)!.content).toBe('Tea and cake');
+  });
+
+  it('creates boards and stories with their marker', async () => {
+    const fake = drive();
+    const b = await createNoteTool(fake.drive, {
+      title: 'Sprint',
+      category: 'work',
+      kind: 'board',
+    });
+    expect(b).toMatchObject({
+      category: 'Work',
+      kind: 'board',
+      preview: 'Todo 0 · Ongoing 0 · Done 0',
+    });
+    expect(fake.files.get(b.id)!.content).toBe(NEW_BOARD_TEXT);
+    const s = await createNoteTool(fake.drive, { title: 'Tale', kind: 'story' });
+    expect(fake.files.get(s.id)!.content).toBe(NEW_STORY_TEXT);
+    expect(s.kind).toBe('story');
+    const c = await createNoteTool(fake.drive, {
+      title: 'B',
+      kind: 'board',
+      text: '# A\n\n## x\n',
+    });
+    expect(fake.files.get(c.id)!.content).toBe(`${BOARD_MARKER}\n\n# A\n\n## x\n`);
+    const d = await createNoteTool(fake.drive, { title: 'C', text: `${STORY_MARKER}\n` });
+    expect(d.kind).toBe('story');
+    await expect(
+      createNoteTool(fake.drive, { title: 'D', kind: 'note', text: `${BOARD_MARKER}\n` }),
+    ).rejects.toThrow('board marker');
+  });
+
+  it('refuses an unknown category and makes no folder', async () => {
+    const fake = drive();
+    await expect(createNoteTool(fake.drive, { title: 'x', category: 'Nope' })).rejects.toThrow(
+      'Categories: General, Work.',
+    );
+    expect(writes(fake)).toHaveLength(0);
+    await createNoteTool(fake.drive, { title: 'x' });
+    expect(
+      fake.calls.some((c) => c.method === 'POST' && c.url.pathname === '/drive/v3/files'),
+    ).toBe(false);
+  });
+});
+
+describe('search_notes', () => {
+  it('finds by text, newest first, and filters by category', async () => {
+    const fake = drive();
+    fake.files.get('b1')!.content += 'milk run\n';
+    const all = await searchNotesTool(fake.drive, { query: 'milk' });
+    expect(all.notes.map((n) => n.id)).toEqual(['b1', 'n1']);
+    expect(all.notes[1]).toMatchObject({ title: 'Groceries', category: 'General' });
+    const work = await searchNotesTool(fake.drive, { query: 'MILK', category: 'work' });
+    expect(work.notes.map((n) => n.id)).toEqual(['b1']);
+    expect((await searchNotesTool(fake.drive, { query: 'zebra' })).notes).toEqual([]);
+    await expect(searchNotesTool(fake.drive, { query: ' ' })).rejects.toThrow('empty');
   });
 });
