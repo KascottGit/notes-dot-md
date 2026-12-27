@@ -481,10 +481,16 @@
   type Item = { kind: 'card'; ref: CardRef } | { kind: 'column'; column: number };
 
   let root = $state<HTMLDivElement>();
-  /** The tag filter, which stays at the top while the stacked columns scroll (phones). */
-  let filterEl = $state<HTMLDivElement>();
+  /**
+   * The tag filter floats over the top, outside the scroller: it doesn't follow
+   * an overscroll, and scrolling down lifts it by its gap until it meets the header.
+   */
+  let filterHeight = $state(0);
+  let lift = $state(0);
+  const FILTER_GAP = 10;
+  const lifted = () => (lift = Math.min(Math.max(root?.scrollTop ?? 0, 0), FILTER_GAP));
   /** Where the board shows below the tag filter. */
-  const clear = () => filterEl?.offsetHeight ?? 0;
+  const clear = () => filterHeight - lift;
   let press: {
     item: Item;
     el: HTMLElement;
@@ -1016,27 +1022,42 @@
 <svelte:window onresize={() => (menu = null)} />
 
 <div class="board-box">
-  <div class="board" bind:this={root} data-scroll onscrollcapture={() => (menu = null)}>
+  {#if tags.length > 0}
+    <div
+      class="filter"
+      bind:offsetHeight={filterHeight}
+      style:transform={lift ? `translateY(${-lift}px)` : undefined}
+    >
+      <ChipRow label="Filter cards by tag" scroll center>
+        <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
+        {#each tags as t (t.tag.toLowerCase())}
+          {@const active = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
+          <Chip
+            label={`#${t.tag}`}
+            tag={t.tag}
+            count={t.count}
+            {active}
+            title={active ? 'Show all cards' : `Only cards with #${t.tag}`}
+            onclick={() => (tagFilter = active ? null : t.tag)}
+          />
+        {/each}
+        {#if !readOnly}
+          <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
+        {/if}
+      </ChipRow>
+    </div>
+  {/if}
+  <div
+    class="board"
+    bind:this={root}
+    data-scroll
+    onscrollcapture={() => {
+      menu = null;
+      lifted();
+    }}
+  >
     {#if tags.length > 0}
-      <div class="filter" bind:this={filterEl}>
-        <ChipRow label="Filter cards by tag" scroll center>
-          <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
-          {#each tags as t (t.tag.toLowerCase())}
-            {@const active = tagFilter?.toLowerCase() === t.tag.toLowerCase()}
-            <Chip
-              label={`#${t.tag}`}
-              tag={t.tag}
-              count={t.count}
-              {active}
-              title={active ? 'Show all cards' : `Only cards with #${t.tag}`}
-              onclick={() => (tagFilter = active ? null : t.tag)}
-            />
-          {/each}
-          {#if !readOnly}
-            <Chip label="Edit tags" variant="add" icon="tag" onclick={onEditTags} />
-          {/if}
-        </ChipRow>
-      </div>
+      <div class="filter-space" style:height={`${filterHeight}px`}></div>
     {/if}
     {#if board.intro.to > board.intro.from}
       <div class="intro">
@@ -1399,9 +1420,27 @@
     pointer-events: none;
   }
 
+  /* Floats over the top of the board, outside the scroller; the chips have no band behind them. */
   .filter {
-    flex: none;
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 5;
     padding: 10px 8px 0;
+    pointer-events: none;
+  }
+
+  .filter :global(.chip) {
+    pointer-events: auto;
+  }
+
+  .filter :global(.chip.add:not(:hover)) {
+    background: var(--bg);
+  }
+
+  .filter-space {
+    flex: none;
   }
 
   /* Add column and the Archive button, after the last column. */
@@ -1519,22 +1558,6 @@
   @media (max-width: 899px) {
     .board {
       overflow-y: auto;
-    }
-
-    /* Stays at the top while the stacked columns scroll: the chips float over them, with no band behind. */
-    .filter {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    .filter :global(.chip) {
-      pointer-events: auto;
-    }
-
-    .filter :global(.chip.add:not(:hover)) {
-      background: var(--bg);
     }
 
     .intro {
