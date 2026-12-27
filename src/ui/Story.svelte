@@ -399,9 +399,6 @@
   type Item = { kind: 'tile'; ref: CardRef } | { kind: 'chapter'; column: number };
 
   let root = $state<HTMLDivElement>();
-  /** The tag filter's height: the room left for it at the start of the story. */
-  let filterHeight = $state(0);
-  const clear = () => (tags.length > 0 ? filterHeight : 0);
   let press: {
     item: Item;
     el: HTMLElement;
@@ -579,10 +576,9 @@
   function autoScroll() {
     if (!drag || !root) return;
     const r = root.getBoundingClientRect();
-    const top = r.top + clear();
     const step = (distance: number) => Math.ceil(((56 - distance) / 56) * 16);
     const before = root.scrollTop;
-    if (drag.y - top < 56) root.scrollTop -= step(Math.max(0, drag.y - top));
+    if (drag.y - r.top < 56) root.scrollTop -= step(Math.max(0, drag.y - r.top));
     else if (r.bottom - drag.y < 56) root.scrollTop += step(Math.max(0, r.bottom - drag.y));
     if (root.scrollTop !== before) updateDrop();
     drag.frame = requestAnimationFrame(autoScroll);
@@ -650,8 +646,7 @@
     }
     const el = root?.querySelector<HTMLElement>(`[data-chapter="${column}"]`);
     if (!el || !root) return;
-    root.scrollTop +=
-      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
     lit = null;
     clearTimeout(litTimer);
     requestAnimationFrame(() => {
@@ -681,7 +676,7 @@
     if (!root) return { marks: [], current: -1 };
     const base = root.getBoundingClientRect().top - root.scrollTop;
     const height = Math.max(root.scrollHeight, 1);
-    const line = root.scrollTop + clear() + 40;
+    const line = root.scrollTop + 40;
     const marks: StoryMark[] = [];
     let current = -1;
     for (const { el, column, card } of slots()) {
@@ -716,8 +711,7 @@
         : `.tile[data-column="${mark.column}"][data-card="${mark.card}"]`;
     const el = root.querySelector<HTMLElement>(selector);
     if (!el) return;
-    root.scrollTop +=
-      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
     lit = null;
     litTile = null;
     clearTimeout(litTimer);
@@ -755,16 +749,12 @@
       noun="tiles"
       {readOnly}
       {onEditTags}
-      bind:height={filterHeight}
       --tag-filter-padding="12px 16px 0"
       --tag-filter-width="1040px"
     />
   {/if}
   <div class="story" bind:this={root} onscroll={() => (menu = null)}>
     <div class="stack" bind:this={stackEl}>
-      {#if tags.length > 0}
-        <div class="filter-space" style:height={`${filterHeight}px`}></div>
-      {/if}
       {#if !readOnly || story.intro.to > story.intro.from}
         <div class="intro">
           <CardBody
@@ -941,10 +931,6 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-  }
-
-  .filter-space {
-    flex: none;
   }
 
   /* One column, at most 1040px wide; the whole width on phones. */

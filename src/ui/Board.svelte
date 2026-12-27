@@ -480,9 +480,6 @@
   type Item = { kind: 'card'; ref: CardRef } | { kind: 'column'; column: number };
 
   let root = $state<HTMLDivElement>();
-  /** The tag filter's height: the room left for it above the columns. */
-  let filterHeight = $state(0);
-  const clear = () => (tags.length > 0 ? filterHeight : 0);
   let press: {
     item: Item;
     el: HTMLElement;
@@ -693,14 +690,13 @@
     for (const el of scrollers) {
       const r = el.getBoundingClientRect();
       if (x < r.left || x > r.right || y < r.top - 40 || y > r.bottom + 40) continue;
-      const top = el === root ? r.top + clear() : r.top;
       const before = { left: el.scrollLeft, top: el.scrollTop };
       if (el.scrollWidth > el.clientWidth) {
         if (x - r.left < 56) el.scrollLeft -= step(x - r.left);
         else if (r.right - x < 56) el.scrollLeft += step(r.right - x);
       }
       if (el.scrollHeight > el.clientHeight) {
-        if (y - top < 56) el.scrollTop -= step(Math.max(0, y - top));
+        if (y - r.top < 56) el.scrollTop -= step(Math.max(0, y - r.top));
         else if (r.bottom - y < 56) el.scrollTop += step(Math.max(0, r.bottom - y));
       }
       if (el.scrollLeft !== before.left || el.scrollTop !== before.top) scrolled = true;
@@ -801,8 +797,7 @@
       const box = columnsEl.getBoundingClientRect();
       columnsEl.scrollLeft += el.getBoundingClientRect().left - box.left - 16;
     } else {
-      root.scrollTop +=
-        el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
+      root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
     }
     // Off and on again, so jumping to the same column twice lights it again.
     lit = null;
@@ -956,7 +951,7 @@
     if (!root) return { marks: [], current: -1 };
     const base = root.getBoundingClientRect().top - root.scrollTop;
     const height = Math.max(root.scrollHeight, 1);
-    const line = root.scrollTop + clear() + 40;
+    const line = root.scrollTop + 40;
     const marks: BoardMark[] = [];
     let current = -1;
     for (const colEl of columnEls()) {
@@ -997,8 +992,7 @@
       `[data-column="${mark.column}"] article[data-card="${mark.card}"]`,
     );
     if (!el || !root) return;
-    root.scrollTop +=
-      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
+    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.animate(
         [
@@ -1021,14 +1015,10 @@
       noun="cards"
       {readOnly}
       {onEditTags}
-      bind:height={filterHeight}
       --tag-filter-padding="10px 8px 0"
     />
   {/if}
   <div class="board" bind:this={root} data-scroll onscrollcapture={() => (menu = null)}>
-    {#if tags.length > 0}
-      <div class="filter-space" style:height={`${filterHeight}px`}></div>
-    {/if}
     {#if board.intro.to > board.intro.from}
       <div class="intro">
         <CardBody
@@ -1388,10 +1378,6 @@
   .column-head:not(.editing) .column-title :global(.inline-name) {
     cursor: inherit;
     pointer-events: none;
-  }
-
-  .filter-space {
-    flex: none;
   }
 
   /* Add column and the Archive button, after the last column. */
