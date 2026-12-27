@@ -955,13 +955,20 @@
     overflow-y: auto;
   }
 
-  /* Stays at the top while the story scrolls. */
+  /* Stays at the top while the story scrolls: the chips float over the text, with no band behind them. */
   .filter {
     position: sticky;
     top: 0;
     z-index: 5;
-    margin: -12px -16px 0;
-    padding: 12px 16px 12px;
+    padding: 0 0 12px;
+    pointer-events: none;
+  }
+
+  .filter :global(.chip) {
+    pointer-events: auto;
+  }
+
+  .filter :global(.chip.add:not(:hover)) {
     background: var(--bg);
   }
 

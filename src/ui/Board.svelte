@@ -1521,11 +1521,19 @@
       overflow-y: auto;
     }
 
-    /* Stays at the top while the stacked columns scroll. */
+    /* Stays at the top while the stacked columns scroll: the chips float over them, with no band behind. */
     .filter {
       position: sticky;
       top: 0;
       z-index: 5;
+      pointer-events: none;
+    }
+
+    .filter :global(.chip) {
+      pointer-events: auto;
+    }
+
+    .filter :global(.chip.add:not(:hover)) {
       background: var(--bg);
     }
 
