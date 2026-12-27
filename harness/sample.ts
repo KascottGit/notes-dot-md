@@ -169,6 +169,17 @@ export const sampleFiles: Partial<FakeFile>[] = [
     'tag.conflict': 'red',
     'tag.night': 'blue',
   }),
+  // A story without a logline.
+  note(
+    'story-bare',
+    'Draft story',
+    'ideas',
+    '<!-- notes.md:story -->\n\n## First beat\nThe opening.\n',
+    {
+      type: 'story',
+      preview: '',
+    },
+  ),
   note('long', 'Field guide', 'travel', LONG, {
     preview: 'Notes from three summers of walking the valley.',
     'tag.trip': 'green',

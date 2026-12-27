@@ -86,6 +86,7 @@ A board file opens in its own view, not the note editor, with the rules below. T
 
 **Filter by tag**
 - When cards use `#tags` (in the title or body, not in code), a centered row of chips above the columns shows "All cards" and each tag with how many cards have it, most used first, then the board's saved tags that no card uses yet (with 0), and last an "Edit tags" chip (not on read-only boards) that opens the Tags list (see "Tags" in [`notes.md`](notes.md)). Choosing a tag shows only the cards that have it (any case); choosing it again or "All cards" shows all. Column counts show the cards shown.
+- On phones, where the columns are stacked and the page scrolls, the row stays at the top while scrolling, and jumps to a column or card land below it. On desktop the board doesn't scroll down, so it stays there anyway.
 - The filter is not saved; it resets when the board is opened again.
 - A card added while filtering gets the tag as its first line, so it doesn't vanish.
 - Drag and drop still works while filtering: a card dropped between shown cards lands between them in the file, with hidden cards kept in place.

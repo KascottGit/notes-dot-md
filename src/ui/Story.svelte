@@ -400,6 +400,10 @@
   type Item = { kind: 'tile'; ref: CardRef } | { kind: 'chapter'; column: number };
 
   let root = $state<HTMLDivElement>();
+  /** The tag filter, which stays at the top while the story scrolls. */
+  let filterEl = $state<HTMLDivElement>();
+  /** Where the story shows below the tag filter. */
+  const clear = () => filterEl?.offsetHeight ?? 0;
   let press: {
     item: Item;
     el: HTMLElement;
@@ -577,9 +581,10 @@
   function autoScroll() {
     if (!drag || !root) return;
     const r = root.getBoundingClientRect();
+    const top = r.top + clear();
     const step = (distance: number) => Math.ceil(((56 - distance) / 56) * 16);
     const before = root.scrollTop;
-    if (drag.y - r.top < 56) root.scrollTop -= step(Math.max(0, drag.y - r.top));
+    if (drag.y - top < 56) root.scrollTop -= step(Math.max(0, drag.y - top));
     else if (r.bottom - drag.y < 56) root.scrollTop += step(Math.max(0, r.bottom - drag.y));
     if (root.scrollTop !== before) updateDrop();
     drag.frame = requestAnimationFrame(autoScroll);
@@ -647,7 +652,8 @@
     }
     const el = root?.querySelector<HTMLElement>(`[data-chapter="${column}"]`);
     if (!el || !root) return;
-    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    root.scrollTop +=
+      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
     lit = null;
     clearTimeout(litTimer);
     requestAnimationFrame(() => {
@@ -677,7 +683,7 @@
     if (!root) return { marks: [], current: -1 };
     const base = root.getBoundingClientRect().top - root.scrollTop;
     const height = Math.max(root.scrollHeight, 1);
-    const line = root.scrollTop + 40;
+    const line = root.scrollTop + clear() + 40;
     const marks: StoryMark[] = [];
     let current = -1;
     for (const { el, column, card } of slots()) {
@@ -712,7 +718,8 @@
         : `.tile[data-column="${mark.column}"][data-card="${mark.card}"]`;
     const el = root.querySelector<HTMLElement>(selector);
     if (!el) return;
-    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    root.scrollTop +=
+      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
     lit = null;
     litTile = null;
     clearTimeout(litTimer);
@@ -746,7 +753,7 @@
   <div class="story" bind:this={root} onscroll={() => (menu = null)}>
     <div class="stack" bind:this={stackEl}>
       {#if tags.length > 0}
-        <div class="filter">
+        <div class="filter" bind:this={filterEl}>
           <ChipRow label="Filter tiles by tag" scroll center>
             <Chip
               label="All tiles"
@@ -770,11 +777,12 @@
           </ChipRow>
         </div>
       {/if}
-      {#if story.intro.to > story.intro.from}
+      {#if !readOnly || story.intro.to > story.intro.from}
         <div class="intro">
           <CardBody
             text={slice(story.intro)}
             {readOnly}
+            hint="Logline"
             onChange={(t) => editPart({ kind: 'intro' }, t)}
             onFocus={(e) => focused(e, { kind: 'intro' })}
             onDestroyed={destroyed}
@@ -947,8 +955,14 @@
     overflow-y: auto;
   }
 
+  /* Stays at the top while the story scrolls. */
   .filter {
-    padding: 0 0 12px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: -12px -16px 0;
+    padding: 12px 16px 12px;
+    background: var(--bg);
   }
 
   /* One column, at most 1040px wide; the whole width on phones. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBoard, moveCard, parseBoard } from './board';
+import { isBoard, moveCard, parseBoard, replaceBody } from './board';
 import {
   deleteChapter,
   deleteTile,
@@ -95,6 +95,22 @@ describe('story format', () => {
     expect(lead.block).toEqual({ from: text.indexOf('# One'), to: text.indexOf('# One') });
     expect(text.slice(story.intro.from, story.intro.to)).toBe('Intro.');
     expect(rebuild(text)).toBe(text);
+  });
+
+  it('writes a logline into a story that has none, and takes it out again', () => {
+    for (const [text, withLogline] of [
+      [NEW_STORY_TEXT, '<!-- notes.md:story -->\nThe town that slid.\n\n##\n'],
+      [
+        '<!-- notes.md:story -->\n# One\n',
+        '<!-- notes.md:story -->\nThe town that slid.\n\n# One\n',
+      ],
+      ['<!-- notes.md:story -->', '<!-- notes.md:story -->\nThe town that slid.'],
+    ] as const) {
+      const next = replaceBody(text, parseStory(text).intro, 'The town that slid.');
+      expect(next).toBe(withLogline);
+      const { intro } = parseStory(replaceBody(next, parseStory(next).intro, ''));
+      expect(intro.to).toBe(intro.from);
+    }
   });
 
   it('has only the leading group with no headings', () => {

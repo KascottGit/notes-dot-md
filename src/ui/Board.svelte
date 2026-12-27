@@ -481,6 +481,10 @@
   type Item = { kind: 'card'; ref: CardRef } | { kind: 'column'; column: number };
 
   let root = $state<HTMLDivElement>();
+  /** The tag filter, which stays at the top while the stacked columns scroll (phones). */
+  let filterEl = $state<HTMLDivElement>();
+  /** Where the board shows below the tag filter. */
+  const clear = () => filterEl?.offsetHeight ?? 0;
   let press: {
     item: Item;
     el: HTMLElement;
@@ -691,13 +695,14 @@
     for (const el of scrollers) {
       const r = el.getBoundingClientRect();
       if (x < r.left || x > r.right || y < r.top - 40 || y > r.bottom + 40) continue;
+      const top = el === root ? r.top + clear() : r.top;
       const before = { left: el.scrollLeft, top: el.scrollTop };
       if (el.scrollWidth > el.clientWidth) {
         if (x - r.left < 56) el.scrollLeft -= step(x - r.left);
         else if (r.right - x < 56) el.scrollLeft += step(r.right - x);
       }
       if (el.scrollHeight > el.clientHeight) {
-        if (y - r.top < 56) el.scrollTop -= step(Math.max(0, y - r.top));
+        if (y - top < 56) el.scrollTop -= step(Math.max(0, y - top));
         else if (r.bottom - y < 56) el.scrollTop += step(Math.max(0, r.bottom - y));
       }
       if (el.scrollLeft !== before.left || el.scrollTop !== before.top) scrolled = true;
@@ -798,7 +803,8 @@
       const box = columnsEl.getBoundingClientRect();
       columnsEl.scrollLeft += el.getBoundingClientRect().left - box.left - 16;
     } else {
-      root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+      root.scrollTop +=
+        el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
     }
     // Off and on again, so jumping to the same column twice lights it again.
     lit = null;
@@ -952,7 +958,7 @@
     if (!root) return { marks: [], current: -1 };
     const base = root.getBoundingClientRect().top - root.scrollTop;
     const height = Math.max(root.scrollHeight, 1);
-    const line = root.scrollTop + 40;
+    const line = root.scrollTop + clear() + 40;
     const marks: BoardMark[] = [];
     let current = -1;
     for (const colEl of columnEls()) {
@@ -993,7 +999,8 @@
       `[data-column="${mark.column}"] article[data-card="${mark.card}"]`,
     );
     if (!el || !root) return;
-    root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - 8;
+    root.scrollTop +=
+      el.getBoundingClientRect().top - root.getBoundingClientRect().top - clear() - 8;
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.animate(
         [
@@ -1011,7 +1018,7 @@
 <div class="board-box">
   <div class="board" bind:this={root} data-scroll onscrollcapture={() => (menu = null)}>
     {#if tags.length > 0}
-      <div class="filter">
+      <div class="filter" bind:this={filterEl}>
         <ChipRow label="Filter cards by tag" scroll center>
           <Chip label="All cards" active={tagFilter === null} onclick={() => (tagFilter = null)} />
           {#each tags as t (t.tag.toLowerCase())}
@@ -1512,6 +1519,14 @@
   @media (max-width: 899px) {
     .board {
       overflow-y: auto;
+    }
+
+    /* Stays at the top while the stacked columns scroll. */
+    .filter {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
     }
 
     .intro {

@@ -4,14 +4,14 @@
  *   npm run shots -- --scene note,board --view phone --theme dark
  *   npm run shots -- --scene note --click "More" --click "Tags"
  *
- * --scene  list, note, board, story, long, readonly, loading, loading-board, empty, typing,
+ * --scene  list, note, board, story, story-bare, long, readonly, loading, loading-board, empty, typing,
  *          typing-board, edited, edited-board (default: all); these type a word in the note or a
  *          card body first; the typing scenes keep the cursor there (on phones: the format bar
  *          at the bottom, Undo and Redo above it), the edited ones leave the text
  * --view   desktop (1280), narrow (1000), phone (390) (default: all)
  * --theme  light, dark (default: both)
  * --click  a button's or menu item's name, pressed before the screenshot; repeat for more
- * --scroll scroll the open note down this many pixels first (e.g. the long scene on phones)
+ * --scroll scroll the open note, board or story down this many pixels first (e.g. the long scene on phones)
  * --drag   drag this file over the middle of the page (shows the Word drop outline), e.g.
  *          --drag src/editor/fixtures/sample.docx
  * --drop   drop this file in the middle of the page (on the open note, in a note scene)
@@ -34,6 +34,7 @@ const SCENES = {
   note: '#/n/note',
   board: '#/n/board',
   story: '#/n/story',
+  'story-bare': '#/n/story-bare',
   long: '#/n/long',
   readonly: '#/n/readonly',
   loading: '?loading#/n/note',
@@ -179,7 +180,7 @@ try {
         }
         if (values.scroll) {
           await page
-            .locator('.cm-scroller')
+            .locator('.story, .board, .cm-scroller')
             .first()
             .evaluate((el, px) => {
               el.scrollTop += px;
