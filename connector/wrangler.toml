@@ -1,0 +1,24 @@
+# The notes.md connector (docs/spec/claude.md "The notes.md connector").
+name = "notes-dot-md-connector"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+# agents/mcp/server uses AsyncLocalStorage.
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+MCP_RESOURCE = "https://notes-dot-md-connector.kascott.workers.dev/mcp"
+
+# The OAuth provider's grants and tokens (props encrypted).
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "1aa514d8987d4bf7adb278bc96269d91"
+
+# FORMAT.md is sent as the server's instructions.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = false
+
+# Secrets, set with `wrangler secret put`: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+# ALLOWED_EMAIL, CONSENT_SECRET.

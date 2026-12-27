@@ -54,6 +54,25 @@ The app icons are drawn by `scripts/make-icons.py`; how to run it is at the top 
 
 Every push to `main` runs `.github/workflows/deploy.yml`: check, lint, test, build, then deploy to GitHub Pages. Pull requests run the same checks (`ci.yml`) without deploying. One-time setup: in **Settings → Pages**, set **Source** to **GitHub Actions**.
 
+### Connector
+
+`connector/` is the notes.md connector, a Cloudflare Worker that lets Claude read the notes (see "The notes.md connector" in `docs/spec/claude.md`). The same deploy workflow deploys it with `wrangler deploy` when `connector/` or the shared code it imports changed. Its tests and types are part of `npm test` and `npm run check`.
+
+One-time setup:
+
+1. Repository secrets `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
+2. In the same Google Cloud project, an OAuth client of type **Web application** with the redirect URI `https://notes-dot-md-connector.kascott.workers.dev/callback`.
+3. After the first deploy, the Worker secrets, from `connector/` (each command asks for the value; never paste them anywhere else):
+   ```sh
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   npx wrangler secret put ALLOWED_EMAIL     # the one Google account that may sign in
+   npx wrangler secret put CONSENT_SECRET    # 32+ random characters, e.g. from: openssl rand -base64 32
+   ```
+4. In Claude: **Settings → Connectors → Add custom connector**, URL `https://notes-dot-md-connector.kascott.workers.dev/mcp`.
+
+`MCP_RESOURCE` in `connector/wrangler.toml` must be that same URL.
+
 ## License
 
 [MIT](LICENSE)

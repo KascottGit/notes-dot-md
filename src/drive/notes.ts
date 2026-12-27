@@ -10,7 +10,6 @@
  */
 import { documentMarker, parseBoard, visibleColumns } from '../editor/board';
 import { cutToBytes, previewText } from '../editor/markdown';
-import type { StorageLike } from '../store/storage';
 import type { DriveClient } from './client';
 import {
   fileNameForTitle,
@@ -28,6 +27,13 @@ export const FOLDER_MIME = 'application/vnd.google-apps.folder';
 export const NOTE_MIME = 'text/markdown';
 /** Tag on every file and folder the app creates. */
 export const APP_PROPERTIES = { app: 'mdnotes' } as const;
+
+/** Where the root id is cached (localStorage in the app). No browser types, so the connector can share this file. */
+type StorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+};
 
 const ROOT_ID_KEY = 'mdnotes.rootId';
 const FILES = '/drive/v3/files';

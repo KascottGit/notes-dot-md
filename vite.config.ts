@@ -17,7 +17,13 @@ export default defineConfig({
     strictPort: true,
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'connector/src/**/*.test.ts'],
+    // The connector's OAuth provider imports `cloudflare:workers`; tests run in Node with a stand-in.
+    server: { deps: { inline: ['@cloudflare/workers-oauth-provider'] } },
+    alias: {
+      'cloudflare:workers': new URL('connector/src/test/cloudflare-workers.ts', import.meta.url)
+        .pathname,
+    },
     environment: 'node',
     // No tests until there is logic to test (M2+).
     passWithNoTests: true,

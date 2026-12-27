@@ -23,3 +23,6 @@ coverage
 
 # Screenshots from npm run shots
 harness/shots/
+
+# Wrangler (connector)
+.wrangler

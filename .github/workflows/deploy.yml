@@ -46,3 +46,36 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # The notes.md connector (connector/), deployed to Cloudflare Workers when it
+  # or the shared code it imports changed.
+  connector:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          paths="connector package-lock.json src/drive/client.ts src/drive/notes.ts src/drive/names.ts src/editor/board.ts src/editor/story.ts src/editor/markdown.ts src/editor/tags.ts"
+          if [ "$GITHUB_EVENT_NAME" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" HEAD -- $paths; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - if: steps.changed.outputs.deploy == 'true'
+        run: npm ci
+      - if: steps.changed.outputs.deploy == 'true'
+        run: npx wrangler deploy
+        working-directory: connector
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

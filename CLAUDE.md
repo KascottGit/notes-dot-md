@@ -69,6 +69,8 @@ src/
   app.css                theme tokens and shared styles
 scripts/make-icons.py    draws the app icons
 harness/                 the app on a fake Drive with sample notes, and screenshots of it
+connector/               the notes.md connector (Cloudflare Worker, M10): src/tools.ts (no Cloudflare code),
+                         src/google.ts, src/auth.ts (sign-in pages), src/index.ts (wiring), FORMAT.md
 ```
 
 Markdown, board and merge logic (`editor/commands.ts`, `editor/markdown.ts`, `editor/board.ts`, `editor/story.ts`, `editor/merge.ts`, `editor/tags.ts`, `editor/tableEdit.ts`) stays free of Svelte and DOM code, so it can be unit-tested and reused.
